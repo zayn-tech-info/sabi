@@ -1,0 +1,18 @@
+// Cloudflare Worker config. D1, Queue and static assets bindings are added in ISSUE-02.
+// Secrets (API keys) are NEVER put here. They go in .dev.vars (local) or `wrangler secret put` (production).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sabi",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-25",
+  "observability": { "enabled": true },
+  // Non-secret settings (see SABI_PLAN.md Section 6).
+  "vars": {
+    "PUBLIC_BASE_URL": "",
+    "SOLANA_CLUSTER": "mainnet-beta",
+    "DEFAULT_LANGUAGE": "pcm",
+    "VOICE_REPLIES": "true",
+    "PRICE_GUARD_WARN_PCT": "1.5",
+    "PRICE_GUARD_BLOCK_PCT": "5",
+  },
+}

@@ -1,0 +1,41 @@
+# Secret scanning rules. Used by the pre-commit hook and CI. Default gitleaks rules + Sabi-specific ones.
+title = "Sabi gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "coingecko-api-key"
+description = "CoinGecko API key"
+regex = '''\bCG-[A-Za-z0-9]{20,}\b'''
+keywords = ["cg-"]
+
+[[rules]]
+id = "speko-api-key"
+description = "Speko API key"
+regex = '''\bsk_[A-Za-z0-9_]{24,}\b'''
+keywords = ["sk_"]
+
+[[rules]]
+id = "meta-access-token"
+description = "Meta / WhatsApp access token"
+regex = '''\bEAA[A-Za-z0-9]{30,}\b'''
+keywords = ["eaa"]
+
+[[rules]]
+id = "helius-rpc-url-key"
+description = "Helius API key inside an RPC URL"
+regex = '''api-key=([0-9a-fA-F-]{32,36})'''
+secretGroup = 1
+keywords = ["api-key="]
+
+[[rules]]
+id = "sabi-env-assignment"
+description = "A real value assigned to one of Sabi's secret environment variables"
+regex = '''\b(WHATSAPP_TOKEN|WHATSAPP_APP_SECRET|COINGECKO_API_KEY|ANTHROPIC_API_KEY|HELIUS_API_KEY|SPEKO_API_KEY|JUPITER_API_KEY|CLOUDFLARE_API_TOKEN)[ \t]*[=:][ \t]*["']?([A-Za-z0-9_\-\.]{12,})'''
+secretGroup = 2
+keywords = ["whatsapp_token", "whatsapp_app_secret", "coingecko_api_key", "anthropic_api_key", "helius_api_key", "speko_api_key", "jupiter_api_key", "cloudflare_api_token"]
+
+[allowlist]
+description = "Generated or third-party files"
+paths = ['''node_modules/''', '''package-lock\.json''', '''worker-configuration\.d\.ts''']
