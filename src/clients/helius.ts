@@ -103,7 +103,7 @@ export interface HeliusOptions {
   maxRetries?: number;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
-  /** Called with every RPC result (method, params, raw JSON). The smoke route uses it for fixtures. */
+  /** Called with every successful RPC result (method, raw JSON). The smoke route uses it for fixtures. */
   onResponse?: (method: string, body: unknown) => void;
 }
 
@@ -132,17 +132,34 @@ export class HeliusClient {
     return toSol(res.value);
   }
 
-  /** SOL + every token a wallet holds (DAS getAssetsByOwner with fungible tokens and native balance). */
-  async getFungibleAssets(owner: string, opts: { limit?: number } = {}): Promise<WalletAssets> {
+  /**
+   * SOL + every token a wallet holds (DAS getAssetsByOwner with fungible tokens and native balance).
+   * Reads up to `maxPages` pages of `limit` assets (NFTs count towards the page size too).
+   */
+  async getFungibleAssets(
+    owner: string,
+    opts: { limit?: number; maxPages?: number } = {},
+  ): Promise<WalletAssets> {
+    const ownerAddress = address(owner);
     const limit = Math.min(Math.max(1, Math.floor(opts.limit ?? 1000)), 1000);
-    const res = await this.rpc<DasAssetsResult>("getAssetsByOwner", {
-      ownerAddress: address(owner),
-      page: 1,
-      limit,
-      options: { showFungible: true, showNativeBalance: true, showZeroBalance: false },
-    });
+    const maxPages = Math.max(1, Math.floor(opts.maxPages ?? 5));
+    const items: NonNullable<DasAssetsResult["items"]> = [];
+    let native: DasAssetsResult["nativeBalance"];
+    for (let page = 1; page <= maxPages; page++) {
+      const res = await this.rpc<DasAssetsResult>("getAssetsByOwner", {
+        ownerAddress,
+        page,
+        limit,
+        options: { showFungible: true, showNativeBalance: true, showZeroBalance: false },
+      });
+      if (page === 1) native = res.nativeBalance;
+      const got = res.items ?? [];
+      items.push(...got);
+      // A short page is the last one (count raw items, not just the tokens we keep).
+      if (got.length < limit) break;
+    }
     const tokens: FungibleToken[] = [];
-    for (const item of res.items ?? []) {
+    for (const item of items) {
       const t = item.token_info;
       if (!t || (item.interface !== "FungibleToken" && item.interface !== "FungibleAsset"))
         continue;
@@ -163,7 +180,7 @@ export class HeliusClient {
     }
     return {
       owner,
-      sol: toSol(Number(res.nativeBalance?.lamports ?? 0)),
+      sol: toSol(Number(native?.lamports ?? 0)),
       tokens,
     };
   }
@@ -183,8 +200,7 @@ export class HeliusClient {
     const info = parsed.parsed.info;
     const ext = info.extensions ?? [];
     const find = (name: string) => ext.find((e) => e.extension === name)?.state;
-    const fee = find("transferFeeConfig") as
-      { newerTransferFee?: { transferFeeBasisPoints?: number } } | undefined;
+    const fee = find("transferFeeConfig") as TransferFeeConfig | undefined;
     return {
       mint,
       program: parsed.program === "spl-token-2022" ? "spl-token-2022" : "spl-token",
@@ -197,10 +213,22 @@ export class HeliusClient {
           (find("permanentDelegate") as { delegate?: string | null } | undefined)?.delegate ?? null,
         transferHookProgram:
           (find("transferHook") as { programId?: string | null } | undefined)?.programId ?? null,
-        transferFeeBps: fee ? (fee.newerTransferFee?.transferFeeBasisPoints ?? 0) : null,
+        transferFeeBps: fee ? await this.currentFeeBps(fee) : null,
         names: ext.map((e) => e.extension),
       },
     };
+  }
+
+  /** The newer fee only applies from its epoch on; before that the older fee is charged. */
+  private async currentFeeBps(fee: TransferFeeConfig): Promise<number> {
+    const older = fee.olderTransferFee?.transferFeeBasisPoints ?? 0;
+    const newer = fee.newerTransferFee?.transferFeeBasisPoints ?? older;
+    const from = Number(fee.newerTransferFee?.epoch ?? 0);
+    if (older === newer) return newer;
+    const { epoch } = await this.rpc<{ epoch: number }>("getEpochInfo", [
+      { commitment: "confirmed" },
+    ]);
+    return epoch >= from ? newer : older;
   }
 
   /** Sends a transaction the user already signed (base64). Returns its signature. */
@@ -267,7 +295,7 @@ export class HeliusClient {
           body,
           signal: AbortSignal.timeout(this.opts.timeoutMs ?? 10_000),
         });
-        const json = (await res.json().catch(() => null)) as RpcResponse<T> | null;
+        const json = parseRpc<T>(await res.text().catch(() => ""));
         log.info("helius_call", { method, status: res.status, ms: this.now() - started });
         if (res.ok && json && json.error === undefined && "result" in json) {
           this.opts.onResponse?.(method, json);
@@ -275,7 +303,6 @@ export class HeliusClient {
         }
         const msg = json?.error?.message ?? `Helius error ${res.status}`;
         error = new HeliusError(scrub(msg), res.ok ? 200 : res.status, json?.error?.code);
-        if (res.ok && json?.error) this.opts.onResponse?.(method, json);
       } catch (err) {
         // Only the error name: some runtimes put the request URL (with the key) in the message.
         error = new HeliusError(err instanceof Error ? err.name : "Network error", 0);
@@ -325,6 +352,20 @@ function scrub(msg: string): string {
   return msg.replace(/https?:\/\/\S+/g, "[url]").replace(/api-key=[^&\s]+/gi, "api-key=[redacted]");
 }
 
+/**
+ * JSON.parse turns integers above 2^53 into rounded numbers, and token amounts can be that big.
+ * Amount fields are quoted first so they stay exact strings.
+ */
+function parseRpc<T>(text: string): RpcResponse<T> | null {
+  try {
+    return JSON.parse(
+      text.replace(/"(balance|lamports|supply)":\s*(\d{16,})/g, '"$1":"$2"'),
+    ) as RpcResponse<T>;
+  } catch {
+    return null;
+  }
+}
+
 // ---------- Raw shapes ----------
 
 interface RpcResponse<T> {
@@ -348,11 +389,16 @@ interface DasAssetsResult {
       price_info?: { price_per_token?: number; total_price?: number; currency?: string };
     };
   }[];
-  nativeBalance?: { lamports?: number; price_per_sol?: number; total_price?: number };
+  nativeBalance?: { lamports?: number | string; price_per_sol?: number; total_price?: number };
+}
+
+interface TransferFeeConfig {
+  olderTransferFee?: { epoch?: number; transferFeeBasisPoints?: number };
+  newerTransferFee?: { epoch?: number; transferFeeBasisPoints?: number };
 }
 
 interface ParsedAccount {
-  lamports: number;
+  lamports: number | string;
   owner: string;
   data:
     | [string, string]

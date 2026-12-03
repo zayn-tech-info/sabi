@@ -71,7 +71,7 @@ admin.get("/smoke/helius", async (c) => {
   });
 
   await step("wallet tokens (DAS)", async () => {
-    const a = await rec("das_assets").getFungibleAssets(wallet, { limit: 20 });
+    const a = await rec("das_assets").getFungibleAssets(wallet, { limit: 20, maxPages: 1 });
     const top = a.tokens
       .slice(0, 3)
       .map((t) => `${t.amount} ${t.symbol || t.mint.slice(0, 4)}`)

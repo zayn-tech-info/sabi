@@ -145,6 +145,44 @@ describe("balances", () => {
     await client().getFungibleAssets(SMOKE.wallet, { limit: 5000 });
     expect((calls[0]!.params as { limit: number }).limit).toBe(1000);
   });
+
+  it("getFungibleAssets: reads the next page until a short page, NFTs count towards the page", async () => {
+    const items = dasAssets.result.items;
+    const nft = { id: SMOKE.bonk, interface: "V1_NFT" };
+    const pages: Record<number, unknown[]> = { 1: [nft, items[0]!], 2: [items[1]!] };
+    const calls = fakeHelius({
+      getAssetsByOwner: (p) => ({
+        jsonrpc: "2.0",
+        id: 1,
+        result: {
+          items: pages[(p as { page: number }).page] ?? [],
+          nativeBalance: { lamports: 5 },
+        },
+      }),
+    });
+    const a = await client().getFungibleAssets(SMOKE.wallet, { limit: 2 });
+    expect(calls.map((c) => (c.params as { page: number }).page)).toEqual([1, 2]);
+    expect(a.tokens.map((t) => t.mint)).toEqual([items[0]!.id, items[1]!.id]);
+    expect(a.sol.lamports).toBe(5);
+  });
+
+  it("getFungibleAssets: stops at maxPages", async () => {
+    const full = { jsonrpc: "2.0", id: 1, result: { items: dasAssets.result.items.slice(0, 2) } };
+    const calls = fakeHelius({ getAssetsByOwner: () => full });
+    await client().getFungibleAssets(SMOKE.wallet, { limit: 2, maxPages: 3 });
+    expect(calls).toHaveLength(3);
+  });
+
+  it("getFungibleAssets: keeps token amounts above 2^53 exact", async () => {
+    const item = dasAssets.result.items.find((i) => i.token_info)!;
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, result: { items: [item] } }).replace(
+      /"balance":\s*"?\d+"?/g,
+      '"balance": 12345678901234567891',
+    );
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(body, { status: 200 }));
+    const a = await client().getFungibleAssets(SMOKE.wallet);
+    expect(a.tokens[0]!.rawAmount).toBe("12345678901234567891");
+  });
 });
 
 describe("getMintAuthorities (read from the chain)", () => {
@@ -178,6 +216,38 @@ describe("getMintAuthorities (read from the chain)", () => {
     expect(m.extensions.transferFeeBps).toBe(0);
     expect(m.extensions.transferHookProgram).toBeNull();
     expect(m.extensions.names).toContain("transferHook");
+  });
+
+  it("transfer fee: the newer fee only counts from its epoch on", async () => {
+    const withFee = (epoch: number) => {
+      const info = structuredClone(infoToken2022);
+      const ext = info.result.value.data.parsed.info.extensions.find(
+        (e) => e.extension === "transferFeeConfig",
+      )!.state as {
+        olderTransferFee: { epoch: number; transferFeeBasisPoints: number };
+        newerTransferFee: { epoch: number; transferFeeBasisPoints: number };
+      };
+      ext.olderTransferFee.transferFeeBasisPoints = 50;
+      ext.newerTransferFee = { ...ext.newerTransferFee, epoch, transferFeeBasisPoints: 300 };
+      return info;
+    };
+    const epochInfo = () => ({ jsonrpc: "2.0", id: 1, result: { epoch: 700 } });
+
+    fakeHelius({ getAccountInfo: () => withFee(800), getEpochInfo: epochInfo });
+    expect((await client().getMintAuthorities(SMOKE.pyusd)).extensions.transferFeeBps).toBe(50);
+
+    vi.restoreAllMocks();
+    fakeHelius({ getAccountInfo: () => withFee(700), getEpochInfo: epochInfo });
+    expect((await client().getMintAuthorities(SMOKE.pyusd)).extensions.transferFeeBps).toBe(300);
+  });
+
+  it("onResponse only sees successful results (no error bodies saved as fixtures)", async () => {
+    fakeHelius();
+    const seen: string[] = [];
+    const c = client({ onResponse: (m) => seen.push(m) });
+    await c.sendRawTransaction("AQID").catch(() => {});
+    await c.getSolBalance(SMOKE.wallet);
+    expect(seen).toEqual(["getBalance"]);
   });
 
   it("a wallet address is not a mint; an empty address is not found", async () => {
