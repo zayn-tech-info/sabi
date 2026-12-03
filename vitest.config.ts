@@ -19,6 +19,7 @@ export default defineConfig(async () => {
             COINGECKO_API_KEY: "test-cg-key",
             HELIUS_API_KEY: "test-helius-key",
             ANTHROPIC_API_KEY: "test-anthropic-key",
+            SPEKO_API_KEY: "test-speko-key",
             ADMIN_TOKEN: "test-admin-token-for-unit-tests-only",
           },
         },

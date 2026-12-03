@@ -1,9 +1,12 @@
-import { respond, type RespondArgs } from "../brain/respond";
+import { asLanguage, respond, type RespondArgs } from "../brain/respond";
+import type { Language } from "../brain/prompt";
 import { WhatsAppClient, WhatsAppError, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { ConfigError, getConfig } from "../lib/config";
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
+import { containsSecret, redactSecrets } from "../lib/secrets";
+import { NOT_HEARD_REPLY, VoiceError, transcribeVoiceNote } from "../voice/transcribe";
 import type { InboundJob } from "./types";
 
 /** Answers a text message (the Claude brain). Tests pass a fake one. */
@@ -12,13 +15,9 @@ export type Answerer = (
   args: RespondArgs,
 ) => Promise<{ text: string; outcome?: string; toolCalls?: { name: string }[]; rounds?: number }>;
 
-/** Voice notes are answered from ISSUE-10 (Speko). Until then: ask for text. */
-export const VOICE_SOON_REPLY =
-  "I hear say you send voice note 🎤 Small time I go fit listen am. For now, abeg type your question.";
-
 /** Stickers, images, locations and other things Sabi can't read. */
 export const UNSUPPORTED_REPLY =
-  "I fit only read text messages for now 🙏 Ask me about your wallet, coin prices, or if a coin na scam.";
+  "I fit only read text messages and voice notes for now 🙏 Ask me about your wallet, coin prices, or if a coin na scam.";
 
 /** Sent when someone pastes a seed phrase or private key. Sabi never stores it. */
 export const SECRET_WARNING =
@@ -198,18 +197,49 @@ async function processInbound(
     await reply(job, env, client, markRead, SECRET_WARNING, "secret_warning_sent");
     return;
   }
+  let text = job.text?.trim();
+  let voice: { sttMs: number; stt: string } | undefined;
   if (job.kind === "audio") {
-    await reply(job, env, client, markRead, VOICE_SOON_REPLY, "voice_not_ready");
-    return;
+    const language = await savedLanguage(env, job.userId);
+    try {
+      const t = await transcribeVoiceNote(env, client, job, language);
+      text = t.text;
+      voice = { sttMs: t.ms, stt: t.provider };
+    } catch (err) {
+      const reason = err instanceof VoiceError ? err.reason : "error";
+      log.warn("voice_stt_failed", {
+        reason,
+        detail: err instanceof VoiceError ? err.detail : undefined,
+      });
+      const lang = language ?? asLanguage(env.DEFAULT_LANGUAGE) ?? "pcm";
+      await reply(job, env, client, markRead, NOT_HEARD_REPLY[lang], "voice_stt_failed", {
+        reason,
+      });
+      return;
+    }
+    // Someone may read out their secret words: never store them or send them to the brain.
+    if (containsSecret(text)) {
+      await saveTranscript(env, job, redactSecrets(text));
+      await reply(job, env, client, markRead, SECRET_WARNING, "secret_warning_sent", {
+        voice: true,
+      });
+      return;
+    }
+    // Stored as the message text, so the voice note is part of the conversation history.
+    await saveTranscript(env, job, text);
   }
-  const text = job.text?.trim();
   if (!text) {
     await reply(job, env, client, markRead, UNSUPPORTED_REPLY, "unsupported_message");
     return;
   }
 
   const started = Date.now();
-  const res = await answer(env, { userId: job.userId, text, waMessageId: job.waMessageId });
+  const res = await answer(env, {
+    userId: job.userId,
+    text,
+    waMessageId: job.waMessageId,
+    ...(voice ? { voice: true } : {}),
+  });
   await reply(job, env, client, markRead, res.text, "reply_sent", {
     outcome: res.outcome,
     tools: res.toolCalls?.map((t) => t.name),
@@ -217,7 +247,21 @@ async function processInbound(
     ms: Date.now() - started,
     via: meta.via,
     waitMs: meta.waitMs,
+    ...(voice ? { voice: true, sttMs: voice.sttMs, stt: voice.stt } : {}),
   });
+}
+
+async function savedLanguage(env: Env, userId: string): Promise<Language | null> {
+  const row = await env.DB.prepare("SELECT language FROM users WHERE id = ?")
+    .bind(userId)
+    .first<{ language: string | null }>();
+  return asLanguage(row?.language);
+}
+
+async function saveTranscript(env: Env, job: InboundJob, text: string): Promise<void> {
+  await env.DB.prepare("UPDATE messages SET text = ? WHERE wa_message_id = ? AND direction = 'in'")
+    .bind(text, job.waMessageId)
+    .run();
 }
 
 async function reply(

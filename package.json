@@ -24,7 +24,8 @@
     "smoke:coingecko": "tsx scripts/smoke-coingecko.ts",
     "smoke:helius": "tsx scripts/smoke-helius.ts",
     "smoke:connect": "tsx scripts/smoke-connect.ts",
-    "eval:brain": "tsx scripts/eval-brain.ts"
+    "eval:brain": "tsx scripts/eval-brain.ts",
+    "smoke:speko": "tsx scripts/smoke-speko.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

@@ -16,6 +16,9 @@ import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
 import { containsSecret } from "../lib/secrets";
 import { isValidSolanaAddress } from "../lib/solana";
+import { SpekoError, spekoFromEnv } from "../clients/speko";
+import { WhatsAppClient, WhatsAppError, whatsAppConfigFromEnv } from "../clients/whatsapp";
+import { STT_KEYWORDS } from "../voice/transcribe";
 
 export const admin = new Hono<{ Bindings: Env }>();
 
@@ -143,6 +146,88 @@ admin.get("/smoke/helius", async (c) => {
 });
 
 /**
+ * POST /admin/speko/tts {text, language, model?, voice?, instructions?} — returns Speko's audio as-is,
+ * with its format in headers. For testing voices and formats from the dev session.
+ */
+admin.post("/speko/tts", async (c) => {
+  const b = await c.req.json<{
+    text?: string;
+    language?: string;
+    model?: string;
+    voice?: string;
+    instructions?: string;
+  }>();
+  if (!b.text || b.text.length > 1000)
+    return c.json({ error: "text (1-1000 chars) required" }, 400);
+  try {
+    const a = await spekoFromEnv(c.env).synthesize(b.text, {
+      language: b.language ?? "en",
+      ...(b.model ? { model: b.model } : {}),
+      ...(b.voice ? { voice: b.voice } : {}),
+      ...(b.instructions ? { instructions: b.instructions } : {}),
+    });
+    return new Response(a.data, {
+      headers: {
+        "Content-Type": a.mimeType,
+        "x-sabi-format": a.format,
+        "x-sabi-provider": `${a.provider}/${a.model}`,
+        "x-sabi-ms": String(a.ms),
+      },
+    });
+  } catch (err) {
+    return spekoErrorJson(err);
+  }
+});
+
+/**
+ * POST /admin/speko/stt?language=en&model=…&sttLanguage=…&keywords=1 (body: raw audio) — returns the
+ * transcript. Used by `npm run smoke:speko` and to compare settings on test recordings.
+ * Or ?mediaId=… (no body): transcribes a WhatsApp voice note (media ids last 7 days).
+ */
+admin.post("/speko/stt", async (c) => {
+  try {
+    const mediaId = c.req.query("mediaId");
+    let audio: ArrayBuffer;
+    let mimeType = c.req.header("content-type") ?? "audio/ogg; codecs=opus";
+    if (mediaId) {
+      const media = await new WhatsAppClient(whatsAppConfigFromEnv(c.env)).downloadMedia(mediaId);
+      audio = media.data;
+      mimeType = media.mimeType;
+    } else {
+      audio = await c.req.arrayBuffer();
+    }
+    if (!audio.byteLength || audio.byteLength > 10_000_000) {
+      return c.json({ error: "audio body or mediaId required" }, 400);
+    }
+    const model = c.req.query("model");
+    const sttLanguage = c.req.query("sttLanguage");
+    const t = await spekoFromEnv(c.env).transcribe(audio, {
+      mimeType,
+      language: c.req.query("language") ?? "en",
+      ...(c.req.query("keywords") === "1" ? { keywords: STT_KEYWORDS } : {}),
+      ...(model ? { model } : {}),
+      ...(sttLanguage ? { sttLanguage } : {}),
+    });
+    return c.json(t);
+  } catch (err) {
+    return spekoErrorJson(err);
+  }
+});
+
+function spekoErrorJson(err: unknown): Response {
+  if (err instanceof WhatsAppError) {
+    return Response.json({ error: "whatsapp media", status: err.status }, { status: 502 });
+  }
+  if (err instanceof SpekoError) {
+    return Response.json(
+      { error: err.message, status: err.status, code: err.code ?? null },
+      { status: 502 },
+    );
+  }
+  return Response.json({ error: "error" }, { status: 500 });
+}
+
+/**
  * POST /admin/smoke/connect — makes a throwaway test user and a real connect link (no WhatsApp
  * message is sent for it), for scripts/smoke-connect.ts. `expired: true` makes an expired one.
  * DELETE /admin/smoke/connect/:userId removes the test user and everything it made.
@@ -187,6 +272,7 @@ interface BrainRequest {
   wallet?: unknown;
   /** Pretend this is the user's first message (welcome). */
   firstContact?: unknown;
+  voice?: unknown;
   /** Optional rubric: a Claude Haiku judge grades the reply against it. */
   rubric?: unknown;
 }
@@ -230,6 +316,7 @@ admin.post("/brain", async (c) => {
       linkedWallet: wallet,
       addresses,
       firstContact: body.firstContact === true,
+      voice: body.voice === true,
       now: Date.now(),
     },
     {

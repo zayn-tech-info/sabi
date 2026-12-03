@@ -11,6 +11,8 @@ export interface InboundJob {
   text?: string;
   mediaId?: string;
   mimeType?: string;
+  /** A voice note recorded in WhatsApp (not a shared audio file). */
+  voice?: boolean;
   replyId?: string;
   /** The message contained a seed phrase or private key (already hidden in `text`). */
   secretWarning?: boolean;

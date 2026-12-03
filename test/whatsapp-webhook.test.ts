@@ -15,6 +15,7 @@ import { handleQueueBatch, type Answerer } from "../src/queue/consumer";
 import type { InboundJob } from "../src/queue/types";
 import { fastPathDeps } from "../src/routes/whatsapp";
 import { signBody } from "../src/whatsapp/signature";
+import audio from "./fixtures/whatsapp/audio.json";
 import status from "./fixtures/whatsapp/status.json";
 import text from "./fixtures/whatsapp/text.json";
 
@@ -149,6 +150,28 @@ describe("POST /webhooks/whatsapp", () => {
     const ok = testEnv();
     expect((await post(payload, ok.e)).status).toBe(200);
     expect(ok.send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("POST /webhooks/whatsapp: voice notes", () => {
+  it("saves the media id and queues the voice note with its details", async () => {
+    const { e, send } = testEnv();
+    const p = structuredClone(audio);
+    const id = `wamid.${crypto.randomUUID()}`;
+    p.entry[0]!.changes[0]!.value.messages![0]!.id = id;
+    expect((await post(p, e)).status).toBe(200);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "audio",
+        mediaId: "900000000000001",
+        mimeType: "audio/ogg; codecs=opus",
+        voice: true,
+      }),
+    );
+    const row = await env.DB.prepare("SELECT kind, media_id FROM messages WHERE wa_message_id = ?")
+      .bind(id)
+      .first();
+    expect(row).toEqual({ kind: "audio", media_id: "900000000000001" });
   });
 });
 

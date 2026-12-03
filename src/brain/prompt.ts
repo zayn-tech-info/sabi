@@ -56,6 +56,8 @@ export interface UserContext {
   addresses?: { address: string; kind: string }[];
   /** No earlier reply from Sabi: send the welcome. */
   firstContact?: boolean;
+  /** The latest message was a voice note, transcribed automatically. */
+  voice?: boolean;
   now: number;
 }
 
@@ -84,6 +86,11 @@ export function contextNote(ctx: UserContext): string {
       (a) => `- Address in this message: ${a.address} is ${KIND_NAMES[a.kind] ?? "not checked"}`,
     ),
     ...(ctx.firstContact ? ["- This is the user's first message to Sabi: welcome them"] : []),
+    ...(ctx.voice
+      ? [
+          "- The latest message was a voice note, transcribed automatically: words may be misheard (e.g. 'soul' or 'sol' = SOL, 'bunk' = BONK, 'day' = dey). If something important is unclear, ask",
+        ]
+      : []),
     `- Today's date: ${new Date(ctx.now).toISOString().slice(0, 10)}`,
   ].join("\n");
 }
