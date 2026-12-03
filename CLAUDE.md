@@ -14,4 +14,10 @@
 - **Checks before every commit:** `npm run typecheck && npm run lint && npm test`.
 - **Stack:** Cloudflare Workers + Hono, D1, Queues, TypeScript strict, Vitest in the Workers runtime
   (`@cloudflare/vitest-plugin`). Run `npx wrangler types` after editing `wrangler.jsonc`.
+- **Wrangler in the cloud env:** the Cloudflare token is a network secret the proxy injects for
+  `api.cloudflare.com`, so run wrangler as `CLOUDFLARE_API_TOKEN=proxy-injected npx wrangler ...`.
+  Don't use Workers static `assets`: their upload uses its own key that the proxy overwrites (401).
+  Pages in `web/*.html` are imported as text (wrangler `rules`) and served by Hono routes instead.
+- **Live URL:** https://sabi.gift-card-balance-checker.workers.dev (D1 `sabi`, queue `sabi-inbound`).
+  New DB changes = a new file in `migrations/`, then `wrangler d1 migrations apply sabi --remote`.
 - **npm quirk:** some installs hit an npm bug (`reading 'edgesOut'`); `--legacy-peer-deps` works.
