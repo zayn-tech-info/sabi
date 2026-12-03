@@ -12,7 +12,12 @@ describe("trackEvent", () => {
       .run();
     await trackEvent(env.DB, "message_in", {
       userId,
-      props: { kind: "text", phone: "2348012345678", note: "from 2348012345678" },
+      props: {
+        kind: "text",
+        secretWarning: true,
+        phone: "2348012345678",
+        note: "from 2348012345678",
+      },
     });
     const row = await env.DB.prepare("SELECT name, props_json FROM events WHERE user_id = ?")
       .bind(userId)
@@ -20,6 +25,7 @@ describe("trackEvent", () => {
     expect(row?.name).toBe("message_in");
     expect(JSON.parse(row!.props_json)).toEqual({
       kind: "text",
+      secretWarning: true,
       phone: "[redacted]",
       note: "from [phone]",
     });

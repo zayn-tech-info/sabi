@@ -20,9 +20,18 @@ export function requireSecrets<K extends SecretName>(env: Env, names: K[]): Pick
   return Object.fromEntries(names.map((n) => [n, env[n]])) as Pick<SabiSecrets, K>;
 }
 
+/** Parses a number setting. Missing, blank ("  ") or non-numeric values use the fallback. */
 function num(value: string | undefined, fallback: number): number {
-  const n = Number(value);
-  return Number.isFinite(n) && value !== "" && value !== undefined ? n : fallback;
+  const v = value?.trim();
+  if (!v) return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** Like num(), but values below `min` also use the fallback (e.g. a limit of 0 would block everyone). */
+function atLeast(value: string | undefined, min: number, fallback: number): number {
+  const n = num(value, fallback);
+  return n >= min ? n : fallback;
 }
 
 export interface SabiConfig {
@@ -42,12 +51,12 @@ export function getConfig(env: Env): SabiConfig {
     defaultLanguage: env.DEFAULT_LANGUAGE,
     voiceReplies: String(env.VOICE_REPLIES).toLowerCase() === "true",
     priceGuard: {
-      warnPct: num(env.PRICE_GUARD_WARN_PCT, 1.5),
-      blockPct: num(env.PRICE_GUARD_BLOCK_PCT, 5),
+      warnPct: atLeast(env.PRICE_GUARD_WARN_PCT, Number.MIN_VALUE, 1.5),
+      blockPct: atLeast(env.PRICE_GUARD_BLOCK_PCT, Number.MIN_VALUE, 5),
     },
     rateLimit: {
-      messages: num(env.RATE_LIMIT_MESSAGES, 20),
-      windowMs: num(env.RATE_LIMIT_WINDOW_SEC, 300) * 1000,
+      messages: atLeast(env.RATE_LIMIT_MESSAGES, 1, 20),
+      windowMs: atLeast(env.RATE_LIMIT_WINDOW_SEC, 1, 300) * 1000,
     },
     whatsapp: {
       phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,

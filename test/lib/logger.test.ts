@@ -74,6 +74,34 @@ describe("log", () => {
 });
 
 describe("redact", () => {
+  it("keeps true/false flags even under sensitive-looking keys", () => {
+    expect(redact({ secretWarning: true, hasToken: false })).toEqual({
+      secretWarning: true,
+      hasToken: false,
+    });
+  });
+  it("still redacts numbers and strings under sensitive keys", () => {
+    expect(redact({ phone: 2348012345678, token: "abc" })).toEqual({
+      phone: "[redacted]",
+      token: "[redacted]",
+    });
+  });
+  it("hides credentials written inside error messages", () => {
+    const v1 = "v1" + "q9".repeat(8); // fake values, built at runtime
+    const v2 = "v2" + "z7".repeat(8);
+    const v3 = "v3" + "k5".repeat(8);
+    const out = JSON.stringify(
+      redact({
+        error: new Error(
+          `failed: authToken="${v1}" body {"access_token":"${v2}"} password: ${v3}; Authorization: Bearer ${v1}`,
+        ),
+      }),
+    );
+    for (const v of [v1, v2, v3]) expect(out).not.toContain(v);
+    expect(out).toContain("authToken=");
+    expect(out).toContain("failed:");
+  });
+
   it("keeps normal values untouched", () => {
     const v = { kind: "text", queued: 1, ok: true, list: ["a", 2], nothing: null };
     expect(redact(v)).toEqual(v);

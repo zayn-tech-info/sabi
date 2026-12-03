@@ -25,6 +25,22 @@ describe("getConfig", () => {
     expect(cfg.priceGuard.warnPct).toBe(1.5);
     expect(cfg.rateLimit.messages).toBe(20);
   });
+
+  it("ignores blank, zero or negative limits (they would block everyone)", () => {
+    for (const bad of ["  ", "0", "-5", "abc"]) {
+      const cfg = getConfig({
+        ...env,
+        RATE_LIMIT_MESSAGES: bad,
+        RATE_LIMIT_WINDOW_SEC: bad,
+        PRICE_GUARD_BLOCK_PCT: bad,
+      } as unknown as Env);
+      expect(cfg.rateLimit, bad).toEqual({ messages: 20, windowMs: 300_000 });
+      expect(cfg.priceGuard.blockPct, bad).toBe(5);
+    }
+    expect(
+      getConfig({ ...env, RATE_LIMIT_MESSAGES: " 7 " } as unknown as Env).rateLimit.messages,
+    ).toBe(7);
+  });
 });
 
 describe("requireSecrets", () => {

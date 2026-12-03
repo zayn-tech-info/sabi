@@ -17,6 +17,12 @@ describe("base58Decode", () => {
   });
   it("keeps leading zero bytes", () => {
     expect(base58Decode(SYSTEM)).toEqual(new Uint8Array(32));
+    for (const n of [32, 64]) {
+      const bytes = new Uint8Array([0, 0, ...randomBytes(n - 2)]);
+      const encoded = base58Encode(bytes);
+      expect(encoded.startsWith("11")).toBe(true);
+      expect([...base58Decode(encoded)!]).toEqual([...bytes]);
+    }
   });
   it("rejects characters that aren't base58", () => {
     expect(base58Decode("0OIl")).toBeNull();

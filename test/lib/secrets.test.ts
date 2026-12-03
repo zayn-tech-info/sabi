@@ -31,6 +31,13 @@ describe("seed phrases (12/24 secret words)", () => {
     expect(containsSecret(`Here: ${commas}.`)).toBe(true);
   });
 
+  it("detects phrases written as a bullet list", () => {
+    const words = generateMnemonic(wordlist).split(" ");
+    expect(containsSecret(words.map((w) => `• ${w}`).join("\n"))).toBe(true);
+    expect(containsSecret(words.map((w) => `- ${w}`).join("\n"))).toBe(true);
+    expect(containsSecret(words.map((w) => `* ${w}`).join("\n"))).toBe(true);
+  });
+
   it("ignores normal Pidgin and English messages", () => {
     const normal = [
       "hi",
@@ -59,6 +66,11 @@ describe("private keys", () => {
     ]);
   });
 
+  it("detects a key after a tab, even if a link comes earlier on the line", () => {
+    const key = base58Encode(randomBytes(64));
+    expect(containsSecret(`https://solscan.io/account\t${key}`)).toBe(true);
+  });
+
   it("detects a solana-keygen JSON key (64 numbers)", () => {
     const json = JSON.stringify([...randomBytes(64)]);
     expect(detectSecrets(json)[0]?.kind).toBe("private_key");
@@ -70,6 +82,7 @@ describe("private keys", () => {
     const signature = base58Encode(randomBytes(64));
     expect(containsSecret(`send to ${address}`)).toBe(false);
     expect(containsSecret(`https://solscan.io/tx/${signature}`)).toBe(false);
+    expect(containsSecret(`see\thttps://solscan.io/tx/${signature}`)).toBe(false);
     expect(containsSecret("[1, 2, 3]")).toBe(false);
     expect(containsSecret(JSON.stringify([...randomBytes(32)]))).toBe(false);
   });

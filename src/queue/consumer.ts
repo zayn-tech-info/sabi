@@ -31,9 +31,10 @@ export async function handleQueueBatch(
   try {
     wa = client ?? new WhatsAppClient(whatsAppConfigFromEnv(env));
   } catch (err) {
-    // e.g. WHATSAPP_TOKEN missing: keep the messages and try again later.
+    // e.g. WHATSAPP_TOKEN missing: keep the messages and try again later. After the last retry
+    // they move to the dead-letter queue (sabi-inbound-dlq) instead of being lost.
     log.error("wa_config_error", { missing: err instanceof ConfigError ? err.missing : undefined });
-    batch.retryAll({ delaySeconds: 60 });
+    batch.retryAll({ delaySeconds: 300 });
     return;
   }
 
@@ -44,7 +45,7 @@ export async function handleQueueBatch(
       continue;
     }
     try {
-      await processInbound(job, env, wa, message.attempts);
+      await processInbound(job, env, wa);
       message.ack();
     } catch (err) {
       const retryable = err instanceof WhatsAppError ? err.retryable : true;
@@ -60,28 +61,47 @@ export async function handleQueueBatch(
   }
 }
 
-async function processInbound(
+type RateDecision = "allowed" | "notice" | "blocked";
+
+/**
+ * Spam limit. Each message is counted once: the decision is saved on the message row, and a
+ * retry (e.g. WhatsApp was down) reuses it instead of counting the message again.
+ */
+async function rateDecision(
   job: InboundJob,
   env: Env,
-  client: WhatsAppClient,
-  attempts: number,
-): Promise<void> {
-  // Spam limit. Count each message once (not again on retries).
-  if (attempts <= 1) {
-    const { rateLimit } = getConfig(env);
-    const rl = await checkRateLimit(
-      env.DB,
-      `user:${job.userId}`,
-      rateLimit.messages,
-      rateLimit.windowMs,
-    );
-    if (!rl.allowed) {
-      log.warn("rate_limited", { count: rl.count });
-      // Tell the user once per window, then stay quiet.
-      if (rl.justExceeded)
-        await reply(job, env, client, slowDownReply(rl.retryAfterMs), "rate_limit_notice");
-      return;
-    }
+): Promise<{ decision: RateDecision; retryAfterMs: number }> {
+  const { rateLimit } = getConfig(env);
+  const saved = await env.DB.prepare("SELECT rate_decision FROM messages WHERE wa_message_id = ?")
+    .bind(job.waMessageId)
+    .first<{ rate_decision: RateDecision | null }>();
+  if (saved?.rate_decision) {
+    return { decision: saved.rate_decision, retryAfterMs: rateLimit.windowMs };
+  }
+
+  const rl = await checkRateLimit(
+    env.DB,
+    `user:${job.userId}`,
+    rateLimit.messages,
+    rateLimit.windowMs,
+  );
+  const decision: RateDecision = rl.allowed ? "allowed" : rl.justExceeded ? "notice" : "blocked";
+  await env.DB.prepare(
+    "UPDATE messages SET rate_decision = ? WHERE wa_message_id = ? AND rate_decision IS NULL",
+  )
+    .bind(decision, job.waMessageId)
+    .run();
+  if (!rl.allowed) log.warn("rate_limited", { count: rl.count });
+  return { decision, retryAfterMs: rl.retryAfterMs };
+}
+
+async function processInbound(job: InboundJob, env: Env, client: WhatsAppClient): Promise<void> {
+  const { decision, retryAfterMs } = await rateDecision(job, env);
+  // Over the limit: tell the user once per window ("notice"), then stay quiet ("blocked").
+  if (decision === "blocked") return;
+  if (decision === "notice") {
+    await reply(job, env, client, slowDownReply(retryAfterMs), "rate_limit_notice");
+    return;
   }
 
   const text = job.secretWarning ? SECRET_WARNING : ECHO_REPLY;

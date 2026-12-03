@@ -40,7 +40,8 @@ export function redactSecrets(text: string): string {
 /**
  * A run of 12+ consecutive BIP39 words is treated as a seed phrase. Normal sentences break the run
  * quickly because common words like "the", "is", "what", "my", "na" are not in the BIP39 list.
- * Separators allowed inside a run: spaces, newlines, commas, numbering like "1." or "2)".
+ * Separators allowed inside a run: spaces, newlines, commas, numbering like "1." or "2)",
+ * and list bullets like "•", "-" or "*".
  */
 function findSeedPhrases(text: string): SecretMatch[] {
   const out: SecretMatch[] = [];
@@ -61,8 +62,8 @@ function findSeedPhrases(text: string): SecretMatch[] {
         count++;
         runEnd = t.index + word.length;
       } else close();
-    } else if (/^(\d+[.)]?|[,;:\-–—]+)$/.test(word)) {
-      // numbering / commas between words don't break the run
+    } else if (/^(\d+[.)]?|[,;:\-–—•·◦▪‣●○*]+)$/.test(word)) {
+      // numbering, commas and bullets between words don't break the run
     } else close();
   }
   close();
@@ -92,8 +93,8 @@ function findPrivateKeys(text: string): SecretMatch[] {
   return out;
 }
 
+/** True when the base58 string at `index` is part of a link (any whitespace ends the link). */
 function insideUrl(text: string, index: number): boolean {
-  const lineStart = Math.max(text.lastIndexOf(" ", index), text.lastIndexOf("\n", index)) + 1;
-  const prefix = text.slice(lineStart, index);
+  const prefix = /\S*$/.exec(text.slice(0, index))?.[0] ?? "";
   return /https?:\/\/|\/tx\/|\.io\/|\.com\//i.test(prefix);
 }

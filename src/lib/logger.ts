@@ -7,6 +7,12 @@ const SENSITIVE_KEY =
 
 const VALUE_PATTERNS: [RegExp, string][] = [
   [/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [redacted]"],
+  // (after Bearer, so "Authorization: Bearer x" hides the token itself first)
+  // Credential assignments inside free text: authToken="abc", {"access_token":"abc"}, password: abc
+  [
+    /([A-Za-z0-9_-]*(?:token|secret|password|passwd|api_?key|apikey|authorization)[A-Za-z0-9_-]*["']?\s*[:=]\s*["']?)(?!\[redacted\])[^\s"',&;}\]]+/gi,
+    "$1[redacted]",
+  ],
   [/api-key=[^&\s"']+/gi, "api-key=[redacted]"],
   [/\bCG-[A-Za-z0-9]{10,}\b/g, "[redacted]"],
   [/\bsk-ant-[A-Za-z0-9_-]{10,}/g, "[redacted]"],
@@ -25,8 +31,9 @@ export function redact(value: unknown, depth = 0): unknown {
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
+      // Booleans are safe flags (e.g. secretWarning: true), so they are kept.
       out[k] =
-        SENSITIVE_KEY.test(k) && v !== undefined && v !== null
+        SENSITIVE_KEY.test(k) && v !== undefined && v !== null && typeof v !== "boolean"
           ? "[redacted]"
           : redact(v, depth + 1);
     }

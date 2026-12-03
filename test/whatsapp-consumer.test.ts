@@ -160,6 +160,24 @@ function captureSends() {
   return sent;
 }
 
+/** Saves an incoming message row (as the webhook does) and returns its job. */
+async function inbound(userId: string): Promise<InboundJob> {
+  const j = job(userId);
+  await env.DB.prepare(
+    "INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at) VALUES (?, ?, ?, 'in', 'text', 'hi', ?)",
+  )
+    .bind(crypto.randomUUID(), j.waMessageId, userId, Date.now())
+    .run();
+  return j;
+}
+
+async function decisionOf(j: InboundJob): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT rate_decision FROM messages WHERE wa_message_id = ?")
+    .bind(j.waMessageId)
+    .first<{ rate_decision: string | null }>();
+  return row?.rate_decision ?? null;
+}
+
 async function run(e: Env, jobs: InboundJob[], attempts = 1) {
   const batch = createMessageBatch(
     "sabi-inbound",
@@ -196,14 +214,43 @@ describe("queue consumer: safety", () => {
     expect(sent[2]).toMatch(/^Abeg, slow down small 🙏.*Try again in 5 min\.$/);
   });
 
-  it("does not count a retried message twice", async () => {
-    captureSends();
+  it("counts a retried message only once", async () => {
+    const sent = captureSends();
     const e = { ...env, RATE_LIMIT_MESSAGES: "1" } as unknown as Env;
     const userId = await makeUser();
-    await run(e, [job(userId)]);
+    const first = await inbound(userId);
+    await run(e, [first]);
+    await run(e, [first], 2); // WhatsApp failed after the limiter ran: same message again
+    expect(sent).toEqual([ECHO_REPLY, ECHO_REPLY]);
+    expect(await decisionOf(first)).toBe("allowed");
+    // The limit is 1, so the next new message is over it: the retry didn't use up a slot twice.
+    await run(e, [await inbound(userId)]);
+    expect(sent[2]).toMatch(/^Abeg, slow down small/);
+  });
+
+  it("a retried 'slow down' notice is sent again, not the echo", async () => {
     const sent = captureSends();
-    await run(e, [job(userId)], 2); // a retry of a message that was already counted
-    expect(sent).toEqual([ECHO_REPLY]);
+    const e = { ...env, RATE_LIMIT_MESSAGES: "1" } as unknown as Env;
+    const userId = await makeUser();
+    await run(e, [await inbound(userId)]);
+    const second = await inbound(userId);
+    await run(e, [second]);
+    await run(e, [second], 2);
+    expect(await decisionOf(second)).toBe("notice");
+    expect(sent.slice(1).every((t) => t.startsWith("Abeg, slow down small"))).toBe(true);
+    expect(sent).toHaveLength(3);
+  });
+
+  it("a blocked message stays silent on retry", async () => {
+    const sent = captureSends();
+    const e = { ...env, RATE_LIMIT_MESSAGES: "1" } as unknown as Env;
+    const userId = await makeUser();
+    await run(e, [await inbound(userId), await inbound(userId)]);
+    const third = await inbound(userId);
+    await run(e, [third]);
+    await run(e, [third], 2);
+    expect(await decisionOf(third)).toBe("blocked");
+    expect(sent).toHaveLength(2); // echo + one notice, nothing for the blocked message
   });
 
   it("keeps messages for later when the WhatsApp token is missing", async () => {

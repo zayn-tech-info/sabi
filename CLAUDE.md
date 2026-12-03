@@ -22,6 +22,7 @@
   Don't use Workers static `assets`: their upload uses its own key that the proxy overwrites (401).
   Pages in `web/*.html` are imported as text (wrangler `rules`) and served by Hono routes instead.
 - **Live URL:** https://sabi.gift-card-balance-checker.workers.dev (D1 `sabi`, queue `sabi-inbound`).
+  Messages that fail all retries wait in the dead-letter queue `sabi-inbound-dlq` (no consumer yet).
   New DB changes = a new file in `migrations/`, then `wrangler d1 migrations apply sabi --remote`.
 - **WhatsApp:** Graph API `v27.0` (newest working on 2026-12-03). Webhook `/webhooks/whatsapp`;
   the `WHATSAPP_VERIFY_TOKEN` value is never posted on GitHub (public repo).

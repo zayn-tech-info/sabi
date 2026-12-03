@@ -62,22 +62,24 @@ function compact(n: number, symbol: string, fallback: (n: number) => string): st
   if (!Number.isFinite(n)) return "—";
   const abs = Math.abs(n);
   const sign = n < 0 ? "-" : "";
-  const units: [number, string][] = [
-    [1e12, "t"],
-    [1e9, "b"],
-    [1e6, "m"],
+  // [unit size, suffix, smallest amount shown with this unit]
+  const units: [number, string, number][] = [
+    [1e12, "t", 1e12],
+    [1e9, "b", 1e9],
+    [1e6, "m", 1e6],
+    [1e3, "k", 1e5],
   ];
-  for (const [size, suffix] of units) {
-    if (abs >= size) return `${sign}${symbol}${trim(abs / size)}${suffix}`;
-  }
-  if (abs >= 100_000) return `${sign}${symbol}${trim(abs / 1000)}k`;
-  return fallback(n);
+  const i = units.findIndex(([, , from]) => abs >= from);
+  if (i === -1) return fallback(n);
+  let [size, suffix] = units[i]!;
+  // Rounding can reach 1000 (999,999 → "1000k"): move up to the next unit instead ("1m").
+  if (Number(trim(abs / size)) >= 1000 && i > 0) [size, suffix] = units[i - 1]!;
+  return `${sign}${symbol}${trim(abs / size)}${suffix}`;
 }
 
 /** One decimal at most, no trailing ".0": 4.1, 12, 950 */
 function trim(x: number): string {
-  const s = x >= 100 ? Math.round(x).toString() : (Math.round(x * 10) / 10).toString();
-  return s;
+  return x >= 100 ? Math.round(x).toString() : (Math.round(x * 10) / 10).toString();
 }
 
 /** ₦4.1m · ₦2.3b · ₦950k (below ₦100k it uses the full format) */

@@ -50,6 +50,15 @@ describe("compact formats", () => {
     expect(formatNairaCompact(12_000_000)).toBe("₦12m");
     expect(formatNairaCompact(-4_100_000)).toBe("-₦4.1m");
   });
+  it("moves up a unit when rounding reaches 1000 (no '1000m')", () => {
+    expect(formatNairaCompact(999_960_000)).toBe("₦1b");
+    expect(formatNairaCompact(999_999)).toBe("₦1m");
+    expect(formatNairaCompact(999_400)).toBe("₦999k");
+    expect(formatNairaCompact(-999_999)).toBe("-₦1m");
+    expect(formatUsdCompact(999_960_000)).toBe("$1b");
+    expect(formatUsdCompact(999_999)).toBe("$1m");
+    expect(formatUsdCompact(999_400)).toBe("$999k");
+  });
   it("falls back to the full format below 100k", () => {
     expect(formatNairaCompact(84_320)).toBe("₦84,320");
     expect(formatNairaCompact(0.5)).toBe("₦0.5");
