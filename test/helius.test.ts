@@ -9,6 +9,7 @@ import infoMissing from "./fixtures/helius/account_info_missing.json";
 import infoSystem from "./fixtures/helius/account_info_system.json";
 import infoToken2022 from "./fixtures/helius/account_info_token2022.json";
 import infoUsdc from "./fixtures/helius/account_info_usdc.json";
+import infoWallet from "./fixtures/helius/account_info_wallet.json";
 import balance from "./fixtures/helius/balance.json";
 import dasAssets from "./fixtures/helius/das_assets.json";
 import sendError from "./fixtures/helius/send_error.json";
@@ -182,6 +183,51 @@ describe("balances", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(body, { status: 200 }));
     const a = await client().getFungibleAssets(SMOKE.wallet);
     expect(a.tokens[0]!.rawAmount).toBe("12345678901234567891");
+  });
+});
+
+describe("getAccountKind", () => {
+  it("tells wallets, tokens, empty and other accounts apart", async () => {
+    const tokenAccount = {
+      jsonrpc: "2.0",
+      id: 1,
+      result: {
+        value: {
+          owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          lamports: 2039280,
+          data: { program: "spl-token", parsed: { type: "account", info: {} } },
+        },
+      },
+    };
+    const program = {
+      jsonrpc: "2.0",
+      id: 1,
+      result: {
+        value: {
+          owner: "BPFLoaderUpgradeab1e11111111111111111111111",
+          lamports: 1,
+          data: ["", "base64"],
+        },
+      },
+    };
+    const byAddress: Record<string, unknown> = {
+      [SMOKE.wallet]: infoWallet,
+      [SMOKE.bonk]: infoBonk,
+      [SMOKE.pyusd]: infoToken2022,
+      [SMOKE.usdc]: tokenAccount,
+      "11111111111111111111111111111112": program,
+    };
+    fakeHelius({
+      getAccountInfo: (params) => byAddress[(params as [string])[0]] ?? infoMissing,
+    });
+    const c = client();
+    expect(await c.getAccountKind(SMOKE.wallet)).toBe("wallet");
+    expect(await c.getAccountKind(SMOKE.bonk)).toBe("token_mint");
+    expect(await c.getAccountKind(SMOKE.pyusd)).toBe("token_mint");
+    expect(await c.getAccountKind(SMOKE.usdc)).toBe("token_account");
+    expect(await c.getAccountKind("11111111111111111111111111111112")).toBe("other");
+    expect(await c.getAccountKind("11111111111111111111111111111113")).toBe("empty");
+    await expect(c.getAccountKind("not-an-address")).rejects.toBeInstanceOf(HeliusError);
   });
 });
 

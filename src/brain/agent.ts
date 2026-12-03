@@ -3,6 +3,7 @@
 // Any failure returns a short fallback message in the user's language instead of throwing.
 import Anthropic from "@anthropic-ai/sdk";
 import type { CoinGeckoClient, Source } from "../clients/coingecko";
+import type { HeliusClient } from "../clients/helius";
 import { attributeIfUsed } from "../lib/attribution";
 import { log } from "../lib/logger";
 import { BRAIN_MODEL, FALLBACK_BETA, textOf } from "./claude";
@@ -14,7 +15,7 @@ import {
   type Language,
   type UserContext,
 } from "./prompt";
-import { TOOLS, runTool, toolResultJson, type ToolResult } from "./tools";
+import { TOOLS, runTool, toolResultJson, type ToolContext, type ToolResult } from "./tools";
 
 export const MAX_TOOL_ROUNDS = 4;
 /** Whole turn, all Claude calls and tools included. */
@@ -46,6 +47,9 @@ export interface BrainResult {
 export interface BrainDeps {
   claude: Anthropic;
   cg: CoinGeckoClient;
+  helius?: HeliusClient | null;
+  /** Saves a wallet the user confirmed (save_wallet tool). */
+  saveWallet?: ToolContext["saveWallet"];
   now?: () => number;
 }
 
@@ -59,6 +63,12 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
     ...input.history,
     { role: "user", content: input.text },
   ];
+  const toolCtx: ToolContext = {
+    cg: deps.cg,
+    helius: deps.helius ?? null,
+    linkedWallet: input.linkedWallet ?? null,
+    saveWallet: deps.saveWallet,
+  };
   const fail = (rounds: number): BrainResult => ({
     text: FALLBACK_REPLY[lang],
     outcome: "fallback",
@@ -145,7 +155,7 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
     const results = await Promise.all(
       uses.map(async (u): Promise<[Anthropic.Beta.BetaToolUseBlock, ToolResult]> => [
         u,
-        await runTool(u.name, u.input, { cg: deps.cg }),
+        await runTool(u.name, u.input, toolCtx),
       ]),
     );
     const blocks: Anthropic.Beta.BetaToolResultBlockParam[] = results.map(([u, r]) => {

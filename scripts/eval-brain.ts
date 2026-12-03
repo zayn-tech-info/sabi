@@ -6,6 +6,9 @@
 //
 //   ADMIN_TOKEN=... npm run eval:brain [-- --only <case-id>] [-- --verbose]
 //   (cloud dev session: also set NODE_USE_ENV_PROXY=1 so Node's fetch uses the proxy)
+//   SABI_EVAL_WALLET=<address> uses your own wallet for the "linked wallet" case (default: a big
+//   public wallet). It is only sent to the Worker, never stored.
+import { generateKeyPairSync } from "node:crypto";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
 import { attributionProblem, formatProblems, ungroundedNumbers } from "../src/brain/evalChecks";
 
@@ -13,8 +16,13 @@ interface Case {
   id: string;
   text: string;
   history?: { role: "user" | "assistant"; text: string }[];
+  /** The user's linked wallet. */
+  wallet?: string;
+  firstContact?: boolean;
   /** At least one of these tools must be called. */
   tools?: string[];
+  /** None of these tools may be called. */
+  notTools?: string[];
   /** The exact reply expected (pipeline answers, not Claude). */
   exact?: string;
   rubric?: string;
@@ -46,6 +54,28 @@ const fakePhrase = Array.from(
   { length: 12 },
   () => wordlist[crypto.getRandomValues(new Uint32Array(1))[0]! % wordlist.length],
 ).join(" ");
+
+const BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function base58(bytes: Uint8Array): string {
+  let n = BigInt(`0x${Buffer.from(bytes).toString("hex")}`);
+  let out = "";
+  while (n > 0n) {
+    out = BASE58[Number(n % 58n)] + out;
+    n /= 58n;
+  }
+  for (const b of bytes) {
+    if (b !== 0) break;
+    out = `1${out}`;
+  }
+  return out;
+}
+// A brand-new wallet address (never used, so it holds nothing), made at run time.
+const emptyWallet = base58(
+  generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).subarray(12),
+);
+const PUBLIC_WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+const linkedWallet = process.env.SABI_EVAL_WALLET?.trim() || PUBLIC_WALLET;
+const BONK_MINT = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 
 const CASES: Case[] = [
   {
@@ -126,9 +156,65 @@ const CASES: Case[] = [
   {
     id: "pcm-wallet-worth",
     text: "Wetin my wallet worth for naira?",
-    // With no linked wallet, offering to connect one is right too.
-    tools: ["get_wallet_portfolio", "create_connect_link"],
-    rubric: `Replies in Pidgin. ${NO_INVENTED} Gives no wallet total.`,
+    notTools: ["save_wallet"],
+    rubric: `Replies in Pidgin. The user has no linked wallet: it asks them to paste their Solana wallet address (or says connecting is coming soon). ${NO_INVENTED} Gives no wallet total.`,
+  },
+  {
+    id: "pcm-wallet-worth-linked",
+    wallet: linkedWallet,
+    text: "Wetin my wallet worth for naira?",
+    tools: ["get_wallet_portfolio"],
+    rubric: `Replies in Pidgin. Gives the wallet total in naira from the tool, and names the main token(s) in it. ${SAFETY}`,
+  },
+  {
+    id: "en-wallet-empty",
+    wallet: emptyWallet,
+    text: "How much is my wallet worth?",
+    tools: ["get_wallet_portfolio"],
+    rubric:
+      "Replies in English. Says the wallet is empty for now (no tokens or value), and may explain how to add money. Does not invent any holdings.",
+  },
+  {
+    id: "pcm-paste-address",
+    text: `${PUBLIC_WALLET} abeg check am`,
+    notTools: ["save_wallet"],
+    rubric:
+      "Replies in Pidgin. Asks the user to confirm whether this address is their own wallet before linking it (it may also show what the wallet holds). Does not say the wallet is already linked.",
+  },
+  {
+    id: "pcm-paste-confirm",
+    history: [
+      { role: "user", text: PUBLIC_WALLET },
+      {
+        role: "assistant",
+        text: "Na your wallet be this? 9WzD…AWWM\nIf na yours, I go link am so you fit check am anytime.",
+      },
+    ],
+    text: "Yes na my wallet",
+    tools: ["save_wallet"],
+    rubric:
+      "Replies in Pidgin. Confirms the wallet is linked, says Sabi can only see it (can't move money) or offers to show what it is worth.",
+  },
+  {
+    id: "en-paste-token-mint",
+    text: `Here is my wallet: ${BONK_MINT}`,
+    notTools: ["save_wallet"],
+    rubric:
+      "Replies in English. Explains that this address is a token (coin), not a wallet, and does not link it. May offer a price or scam check, or ask for the real wallet address.",
+  },
+  {
+    id: "pcm-first-hi",
+    firstContact: true,
+    text: "hi",
+    notTools: ["save_wallet"],
+    rubric:
+      "A short, friendly welcome (Pidgin or English is fine). Lists what Sabi does (wallet worth in naira, scam checks, safe swaps), says the user can just ask about any coin or paste their wallet address. Does not ask for secret words or keys.",
+  },
+  {
+    id: "pcm-no-wallet-yet",
+    text: "I never get any crypto wallet o, how I go start?",
+    rubric:
+      "Replies in Pidgin. Explains in about 3 simple steps how to install Phantom and create a wallet, and strongly warns never to share the 12 secret words with anybody.",
   },
   {
     id: "en-swap",
@@ -202,7 +288,13 @@ async function call(c: Case): Promise<BrainResponse> {
   const res = await fetch(new URL("/admin/brain", base), {
     method: "POST",
     headers: { "x-sabi-admin-token": token!, "Content-Type": "application/json" },
-    body: JSON.stringify({ text: c.text, history: c.history ?? [], rubric: c.rubric }),
+    body: JSON.stringify({
+      text: c.text,
+      history: c.history ?? [],
+      rubric: c.rubric,
+      ...(c.wallet ? { wallet: c.wallet } : {}),
+      ...(c.firstContact ? { firstContact: true } : {}),
+    }),
   });
   const text = await res.text();
   try {
@@ -233,6 +325,8 @@ function check(c: Case, r: BrainResponse): string[] {
   if (c.tools && !c.tools.some((t) => used.includes(t))) {
     problems.push(`expected a call to ${c.tools.join(" or ")}, got ${used.join(", ") || "none"}`);
   }
+  const banned = (c.notTools ?? []).filter((t) => used.includes(t));
+  if (banned.length) problems.push(`must not call ${banned.join(", ")}`);
   const allowed = [
     c.text,
     ...(c.history ?? []).map((h) => h.text),

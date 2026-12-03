@@ -101,6 +101,27 @@ export function formatPercent(change: number): string {
   return `${r > 0 ? "+" : ""}${r}%`;
 }
 
+const amountWhole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const amountSmall = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
+const amountTiny = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 });
+
+/** Token amounts: 0.002817 SOL · 1.25 SOL · 12,345 USDC · 3.4m BONK (no currency sign). */
+export function formatTokenAmount(amount: number, symbol = ""): string {
+  if (!Number.isFinite(amount)) return "—";
+  const abs = Math.abs(amount);
+  const n =
+    abs >= 1e6
+      ? compact(amount, "", (x) => amountWhole.format(x))
+      : abs >= 1000
+        ? amountWhole.format(amount)
+        : abs >= 1
+          ? amountSmall.format(amount)
+          : abs === 0
+            ? "0"
+            : amountTiny.format(amount);
+  return symbol ? `${n} ${symbol}` : n;
+}
+
 /** 7xKX…pump: first 4 + … + last 4 characters of a Solana address. */
 export function shortAddress(address: string): string {
   if (address.length <= 10) return address;

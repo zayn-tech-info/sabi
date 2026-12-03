@@ -5,11 +5,12 @@ import { MAX_TOOL_ROUNDS, runBrain, type BrainInput } from "../src/brain/agent";
 import { BRAIN_MODEL, FAST_MODEL } from "../src/brain/claude";
 import { detectLanguage } from "../src/brain/language";
 import { loadHistory } from "../src/brain/memory";
-import { FALLBACK_REPLY, REFUSAL_REPLY, SYSTEM_PROMPT } from "../src/brain/prompt";
+import { FALLBACK_REPLY, REFUSAL_REPLY, SYSTEM_PROMPT, contextNote } from "../src/brain/prompt";
 import { attributionProblem, formatProblems, ungroundedNumbers } from "../src/brain/evalChecks";
-import { respond } from "../src/brain/respond";
+import { respond, saveWallet } from "../src/brain/respond";
 import { TOOLS, bestMatch, runTool } from "../src/brain/tools";
 import { CoinGeckoClient } from "../src/clients/coingecko";
+import { HeliusClient } from "../src/clients/helius";
 import { app } from "../src/index";
 import { formatNaira } from "../src/lib/format";
 import { SECRET_WARNING } from "../src/queue/consumer";
@@ -203,11 +204,15 @@ describe("runBrain", () => {
 
   it("answers 'coming soon' tools honestly, with no CoinGecko footer", async () => {
     const { client, requests } = fakeClaude([
-      useTool("get_wallet_portfolio", { wallet: null }, "toolu_w"),
-      say("Wallet value dey come soon!"),
+      useTool(
+        "prepare_swap",
+        { from: "USDC", to: "SOL", amount: 5000, amountCurrency: "NGN" },
+        "toolu_w",
+      ),
+      say("Swap dey come soon!"),
     ]);
     const res = await runBrain(input(), { claude: client, cg: fakeCoinGecko() });
-    expect(res.text).toBe("Wallet value dey come soon!");
+    expect(res.text).toBe("Swap dey come soon!");
     const result = (requests[1]!.body.messages.at(-1)!.content as Record<string, unknown>[])[0]!;
     expect(result).toMatchObject({ tool_use_id: "toolu_w", is_error: true });
     expect(JSON.parse(String(result.content))).toMatchObject({ ok: false, error: "coming_soon" });
@@ -415,6 +420,128 @@ describe("respond", () => {
       .bind(u)
       .first<{ language: string }>();
     expect(row!.language).toBe("pcm");
+  });
+});
+
+describe("respond: wallets and first contact", () => {
+  const WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+
+  /** A fake Helius that calls every address a wallet, except BONK (a token). */
+  function fakeHeliusKinds() {
+    const helius = new HeliusClient({ apiKey: "test-helius-key", maxRetries: 0 });
+    vi.spyOn(helius, "getAccountKind").mockImplementation(async (a) =>
+      a === BONK ? "token_mint" : "wallet",
+    );
+    return helius;
+  }
+  const noteOf = (requests: { body: Body }[]) =>
+    (requests.find((r) => r.body.model === BRAIN_MODEL)!.body.system as { text: string }[])[1]!
+      .text;
+
+  it("a first message gets the welcome note; pasted addresses are checked", async () => {
+    const u = await makeUser();
+    const { client, requests } = fakeClaude([say("Welcome to Sabi!")]);
+    await respond(
+      env,
+      { userId: u, text: `hi ${WALLET} and ${BONK}`, waMessageId: "wamid.F1" },
+      { claude: client, cg: fakeCoinGecko(), helius: fakeHeliusKinds() },
+    );
+    const note = noteOf(requests);
+    expect(note).toContain("first message to Sabi");
+    expect(note).toContain(`${WALLET} is a wallet`);
+    expect(note).toContain(`${BONK} is a token (coin), not a wallet`);
+    expect(note).toContain("User has linked a wallet: no");
+  });
+
+  it("after a reply it is not a first message any more", async () => {
+    const u = await makeUser();
+    await addMessage(u, "in", "hi", 1);
+    await addMessage(u, "out", "Welcome!", 2);
+    const { client, requests } = fakeClaude([say("ok")]);
+    await respond(
+      env,
+      { userId: u, text: "thanks", waMessageId: "wamid.F2" },
+      { claude: client, cg: fakeCoinGecko(), helius: null },
+    );
+    expect(noteOf(requests)).not.toContain("first message");
+  });
+
+  it("save_wallet links the wallet unverified (once), and the next turn sees it", async () => {
+    const u = await makeUser("pcm");
+    await addMessage(u, "out", "Na your wallet be this?", 1);
+    const confirm = () =>
+      fakeClaude([
+        say('{"language":"pcm"}'), // language detection runs first
+        useTool("save_wallet", { address: WALLET }),
+        say("Done, I don link am ✅"),
+      ]);
+
+    const first = confirm();
+    const res = await respond(
+      env,
+      { userId: u, text: "yes na my wallet", waMessageId: "wamid.S1" },
+      { claude: first.client, cg: fakeCoinGecko(), helius: fakeHeliusKinds() },
+    );
+    expect(res.toolCalls[0]).toMatchObject({ name: "save_wallet", ok: true });
+    expect(res.toolCalls[0]!.output).toContain('"status":"saved"');
+
+    const again = confirm();
+    const res2 = await respond(
+      env,
+      { userId: u, text: "yes na my wallet", waMessageId: "wamid.S2" },
+      { claude: again.client, cg: fakeCoinGecko(), helius: fakeHeliusKinds() },
+    );
+    expect(res2.toolCalls[0]!.output).toContain('"status":"already_saved"');
+    expect(noteOf(again.requests)).toContain(`Linked wallet: ${WALLET}`);
+
+    const rows = await env.DB.prepare("SELECT address, verified FROM wallets WHERE user_id = ?")
+      .bind(u)
+      .all<{ address: string; verified: number }>();
+    expect(rows.results).toEqual([{ address: WALLET, verified: 0 }]);
+    const ev = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM events WHERE user_id = ? AND name = 'wallet_linked'",
+    )
+      .bind(u)
+      .first<{ n: number }>();
+    expect(ev!.n).toBe(1);
+  });
+
+  it("a verified wallet wins over a pasted one", async () => {
+    const u = await makeUser();
+    await saveWallet(env.DB, u, WALLET, 5);
+    await env.DB.prepare(
+      "INSERT INTO wallets (id, user_id, address, verified, created_at) VALUES (?, ?, ?, 1, 1)",
+    )
+      .bind(crypto.randomUUID(), u, BONK)
+      .run();
+    const { client, requests } = fakeClaude([say("ok")]);
+    await respond(
+      env,
+      { userId: u, text: "wetin my wallet worth", waMessageId: "wamid.V1" },
+      { claude: client, cg: fakeCoinGecko(), helius: null },
+    );
+    expect(noteOf(requests)).toContain(`Linked wallet: ${BONK}`);
+  });
+});
+
+describe("contextNote", () => {
+  it("lists the linked wallet, addresses and the welcome", () => {
+    const note = contextNote({
+      language: "en",
+      walletLinked: true,
+      linkedWallet: "W1",
+      addresses: [
+        { address: "A1", kind: "empty" },
+        { address: "A2", kind: "unknown" },
+      ],
+      firstContact: true,
+      now: Date.UTC(2026, 11, 3),
+    });
+    expect(note).toContain("- Linked wallet: W1");
+    expect(note).toContain("A1 is a wallet with nothing in it yet");
+    expect(note).toContain("A2 is not checked");
+    expect(note).toContain("first message");
+    expect(note).toContain("2026-12-03");
   });
 });
 
