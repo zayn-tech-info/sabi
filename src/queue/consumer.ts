@@ -58,8 +58,10 @@ export async function handleQueueBatch(
       continue;
     }
     try {
-      await processInbound(job, env, wa, answer);
-      message.ack();
+      const result = await handleInbound(job, env, wa, answer, "queue");
+      // The fast path is still answering it: check again later, in case that one dies.
+      if (result === "busy") message.retry({ delaySeconds: BUSY_RETRY_SECONDS });
+      else message.ack();
     } catch (err) {
       const retryable = err instanceof WhatsAppError ? err.retryable : true;
       log.error("wa_reply_failed", {
@@ -72,6 +74,62 @@ export async function handleQueueBatch(
       else message.ack();
     }
   }
+}
+
+/** A claim older than this is treated as dead (the fast path was stopped), so the queue answers. */
+export const CLAIM_STALE_MS = 60_000;
+export const BUSY_RETRY_SECONDS = 30;
+
+export type HandleResult = "done" | "busy" | "already_done";
+
+/**
+ * Answers one inbound message exactly once. Two paths can get here: the fast path (started by the
+ * webhook right after it replies to Meta) and the queue (a safety net, often 5-60 s later). The
+ * first to claim the message row answers it; the other sees "busy" or "already_done".
+ */
+export async function handleInbound(
+  job: InboundJob,
+  env: Env,
+  client: WhatsAppClient,
+  answer: Answerer,
+  via: "fast" | "queue",
+): Promise<HandleResult> {
+  const now = Date.now();
+  const claimed = await env.DB.prepare(
+    `UPDATE messages SET claimed_at = ?
+     WHERE wa_message_id = ? AND done_at IS NULL AND (claimed_at IS NULL OR claimed_at < ?)
+     RETURNING created_at`,
+  )
+    .bind(now, job.waMessageId, now - CLAIM_STALE_MS)
+    .first<{ created_at: number }>();
+  let waitMs = claimed ? Math.max(0, now - claimed.created_at) : 0;
+  if (!claimed) {
+    const row = await env.DB.prepare("SELECT done_at FROM messages WHERE wa_message_id = ?")
+      .bind(job.waMessageId)
+      .first<{ done_at: number | null }>();
+    if (row) return row.done_at ? "already_done" : "busy";
+    // No saved row (shouldn't happen: the webhook saves before queuing). Answer rather than drop.
+    waitMs = 0;
+  }
+  try {
+    await processInbound(job, env, client, answer, { via, waitMs });
+  } catch (err) {
+    // Let the next try (a queue retry) answer it straight away instead of waiting out the claim.
+    await env.DB.prepare(
+      "UPDATE messages SET claimed_at = NULL WHERE wa_message_id = ? AND done_at IS NULL",
+    )
+      .bind(job.waMessageId)
+      .run()
+      .catch(() => {});
+    throw err;
+  }
+  // Already set with the stored reply; this covers paths that end without one (e.g. "blocked").
+  await env.DB.prepare(
+    "UPDATE messages SET done_at = ? WHERE wa_message_id = ? AND done_at IS NULL",
+  )
+    .bind(Date.now(), job.waMessageId)
+    .run();
+  return "done";
 }
 
 type RateDecision = "allowed" | "notice" | "blocked";
@@ -108,11 +166,18 @@ async function rateDecision(
   return { decision, retryAfterMs: rl.retryAfterMs };
 }
 
+interface HandleMeta {
+  via: "fast" | "queue";
+  /** From the message arriving to Sabi starting on it. */
+  waitMs: number;
+}
+
 async function processInbound(
   job: InboundJob,
   env: Env,
   client: WhatsAppClient,
   answer: Answerer,
+  meta: HandleMeta,
 ): Promise<void> {
   const { decision, retryAfterMs } = await rateDecision(job, env);
   // Over the limit: tell the user once per window ("notice"), then stay quiet ("blocked").
@@ -150,6 +215,8 @@ async function processInbound(
     tools: res.toolCalls?.map((t) => t.name),
     rounds: res.rounds,
     ms: Date.now() - started,
+    via: meta.via,
+    waitMs: meta.waitMs,
   });
 }
 
@@ -163,11 +230,15 @@ async function reply(
   props?: Record<string, unknown>,
 ): Promise<void> {
   const [outId] = await Promise.all([client.sendText(job.waId, text), markRead]);
-  await env.DB.prepare(
-    `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
-     VALUES (?, ?, ?, 'out', 'text', ?, ?)`,
-  )
-    .bind(crypto.randomUUID(), outId || null, job.userId, text, Date.now())
-    .run();
+  // Marked done together with storing the reply, so a later delivery never answers it again.
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
+       VALUES (?, ?, ?, 'out', 'text', ?, ?)`,
+    ).bind(crypto.randomUUID(), outId || null, job.userId, text, Date.now()),
+    env.DB.prepare(
+      "UPDATE messages SET done_at = ? WHERE wa_message_id = ? AND done_at IS NULL",
+    ).bind(Date.now(), job.waMessageId),
+  ]);
   await trackEvent(env.DB, eventName, { userId: job.userId, ...(props ? { props } : {}) });
 }

@@ -2,12 +2,17 @@ import { Hono } from "hono";
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
 import { containsSecret, redactSecrets } from "../lib/secrets";
+import { respond } from "../brain/respond";
+import { WhatsAppClient, whatsAppConfigFromEnv } from "../clients/whatsapp";
+import { handleInbound, type Answerer } from "../queue/consumer";
 import type { InboundJob } from "../queue/types";
 import { parseWebhook, type InboundMessage } from "../whatsapp/parse";
 import { verifySignature } from "../whatsapp/signature";
 
-// WhatsApp webhook. Meta wants a fast 200, so we only verify, save (dedupe) and enqueue here.
-// The slow work (AI, prices, voice) happens in the queue consumer.
+// WhatsApp webhook. Meta wants a fast 200, so we only verify, save (dedupe) and enqueue here, then
+// start answering right after the response (waitUntil, up to 30 s). Cloudflare Queues can take
+// 5-60 s to deliver, so the queue copy is only a safety net: whichever path claims the message
+// first answers it (see handleInbound).
 export const whatsapp = new Hono<{ Bindings: Env }>();
 
 // Meta calls this once when you click "Verify and save" in the app dashboard.
@@ -45,6 +50,7 @@ whatsapp.post("/", async (c) => {
   const now = Date.now();
   let queued = 0;
   let duplicates = 0;
+  const jobs: InboundJob[] = [];
   for (const parsed of parseWebhook(payload)) {
     // Never store a seed phrase or private key: hide it before saving or queuing.
     const secretWarning = parsed.text !== undefined && containsSecret(parsed.text);
@@ -56,7 +62,9 @@ whatsapp.post("/", async (c) => {
       continue;
     }
     try {
-      await c.env.INBOUND_QUEUE.send(toJob(msg, userId, secretWarning));
+      const job = toJob(msg, userId, secretWarning);
+      await c.env.INBOUND_QUEUE.send(job);
+      jobs.push(job);
       queued++;
       await trackEvent(c.env.DB, "message_in", {
         userId,
@@ -72,6 +80,7 @@ whatsapp.post("/", async (c) => {
     }
   }
   if (queued || duplicates) log.info("wa_webhook", { queued, duplicates });
+  if (jobs.length) startFastPath(c.env, jobs, executionCtxOf(c));
   return c.text("OK");
 });
 
@@ -122,4 +131,40 @@ function toJob(msg: InboundMessage, userId: string, secretWarning: boolean): Inb
     ...(msg.mimeType ? { mimeType: msg.mimeType } : {}),
     ...(msg.replyId ? { replyId: msg.replyId } : {}),
   };
+}
+
+/** Answers now instead of waiting for the queue. Tests can swap the answerer and WhatsApp client. */
+export const fastPathDeps: { answer: Answerer; client?: () => WhatsAppClient } = {
+  answer: respond,
+};
+
+function startFastPath(env: Env, jobs: InboundJob[], ctx: ExecutionContext | null): void {
+  // No execution context (some unit tests): the queue answers instead.
+  if (!ctx) return;
+  let client: WhatsAppClient;
+  try {
+    client = fastPathDeps.client?.() ?? new WhatsAppClient(whatsAppConfigFromEnv(env));
+  } catch {
+    return; // e.g. WHATSAPP_TOKEN missing: the queue handles (and reports) it.
+  }
+  ctx.waitUntil(
+    (async () => {
+      for (const job of jobs) {
+        try {
+          await handleInbound(job, env, client, fastPathDeps.answer, "fast");
+        } catch (err) {
+          // The claim was released, so the queue copy answers it when it arrives.
+          log.warn("wa_fast_path_failed", { error: err instanceof Error ? err.name : "unknown" });
+        }
+      }
+    })(),
+  );
+}
+
+function executionCtxOf(c: { readonly executionCtx: unknown }): ExecutionContext | null {
+  try {
+    return c.executionCtx as ExecutionContext;
+  } catch {
+    return null;
+  }
 }
