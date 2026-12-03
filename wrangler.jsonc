@@ -27,10 +27,18 @@
 
   // The queue lets the WhatsApp webhook answer Meta in milliseconds while slow work runs afterwards.
   // max_batch_timeout 0 = deliver right away (don't wait to fill a batch), so replies are fast.
+  // Messages that still fail after max_retries (e.g. WHATSAPP_TOKEN missing, Meta down) move to the
+  // dead-letter queue sabi-inbound-dlq instead of being deleted, so they can be replayed later.
   "queues": {
     "producers": [{ "binding": "INBOUND_QUEUE", "queue": "sabi-inbound" }],
     "consumers": [
-      { "queue": "sabi-inbound", "max_batch_size": 10, "max_batch_timeout": 0, "max_retries": 3 },
+      {
+        "queue": "sabi-inbound",
+        "max_batch_size": 10,
+        "max_batch_timeout": 0,
+        "max_retries": 3,
+        "dead_letter_queue": "sabi-inbound-dlq",
+      },
     ],
   },
 
@@ -42,6 +50,9 @@
     "VOICE_REPLIES": "true",
     "PRICE_GUARD_WARN_PCT": "1.5",
     "PRICE_GUARD_BLOCK_PCT": "5",
+    // Spam limit per user: max messages per window (seconds).
+    "RATE_LIMIT_MESSAGES": "20",
+    "RATE_LIMIT_WINDOW_SEC": "300",
     // WhatsApp Cloud API. These IDs are not secret (useless without WHATSAPP_TOKEN).
     // Secrets WHATSAPP_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN are set in Cloudflare, not here.
     "WHATSAPP_PHONE_NUMBER_ID": "1411734262015695",

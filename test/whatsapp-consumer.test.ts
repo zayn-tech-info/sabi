@@ -2,7 +2,7 @@ import { createExecutionContext, createMessageBatch, getQueueResult } from "clou
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WhatsAppClient } from "../src/clients/whatsapp";
-import { ECHO_REPLY, handleQueueBatch } from "../src/queue/consumer";
+import { ECHO_REPLY, SECRET_WARNING, handleQueueBatch } from "../src/queue/consumer";
 import type { InboundJob } from "../src/queue/types";
 
 const client = new WhatsAppClient({
@@ -145,5 +145,124 @@ describe("queue consumer (echo reply)", () => {
     await handleQueueBatch(batch, env, client);
     expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(["q5"]);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+/** Records every text Sabi sends; marking read always succeeds. */
+function captureSends() {
+  const sent: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+    const body = JSON.parse(String(init?.body)) as { status?: string; text?: { body: string } };
+    if (body.status === "read") return graphResponse(200, { success: true });
+    sent.push(body.text!.body);
+    return graphResponse(200, { messages: [{ id: `wamid.${crypto.randomUUID()}` }] });
+  });
+  return sent;
+}
+
+/** Saves an incoming message row (as the webhook does) and returns its job. */
+async function inbound(userId: string): Promise<InboundJob> {
+  const j = job(userId);
+  await env.DB.prepare(
+    "INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at) VALUES (?, ?, ?, 'in', 'text', 'hi', ?)",
+  )
+    .bind(crypto.randomUUID(), j.waMessageId, userId, Date.now())
+    .run();
+  return j;
+}
+
+async function decisionOf(j: InboundJob): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT rate_decision FROM messages WHERE wa_message_id = ?")
+    .bind(j.waMessageId)
+    .first<{ rate_decision: string | null }>();
+  return row?.rate_decision ?? null;
+}
+
+async function run(e: Env, jobs: InboundJob[], attempts = 1) {
+  const batch = createMessageBatch(
+    "sabi-inbound",
+    jobs.map((body, i) => ({ id: `m${i}`, timestamp: new Date(), attempts, body })),
+  );
+  const ctx = createExecutionContext();
+  await handleQueueBatch(batch, e, client);
+  return getQueueResult(batch, ctx);
+}
+
+describe("queue consumer: safety", () => {
+  it("sends a strong warning when the user pasted their secret words", async () => {
+    const sent = captureSends();
+    const userId = await makeUser();
+    const result = await run(env, [
+      { ...job(userId), text: "my words: [hidden by Sabi]", secretWarning: true },
+    ]);
+    expect(result.explicitAcks).toEqual(["m0"]);
+    expect(sent).toEqual([SECRET_WARNING]);
+    const ev = await env.DB.prepare("SELECT name FROM events WHERE user_id = ?")
+      .bind(userId)
+      .first<{ name: string }>();
+    expect(ev?.name).toBe("secret_warning_sent");
+  });
+
+  it("rate limit: says 'slow down' once, then stays quiet", async () => {
+    const sent = captureSends();
+    const e = { ...env, RATE_LIMIT_MESSAGES: "2" } as unknown as Env;
+    const userId = await makeUser();
+    const result = await run(e, [job(userId), job(userId), job(userId), job(userId), job(userId)]);
+    expect(result.explicitAcks).toHaveLength(5);
+    expect(sent).toHaveLength(3);
+    expect(sent.slice(0, 2)).toEqual([ECHO_REPLY, ECHO_REPLY]);
+    expect(sent[2]).toMatch(/^Abeg, slow down small 🙏.*Try again in 5 min\.$/);
+  });
+
+  it("counts a retried message only once", async () => {
+    const sent = captureSends();
+    const e = { ...env, RATE_LIMIT_MESSAGES: "1" } as unknown as Env;
+    const userId = await makeUser();
+    const first = await inbound(userId);
+    await run(e, [first]);
+    await run(e, [first], 2); // WhatsApp failed after the limiter ran: same message again
+    expect(sent).toEqual([ECHO_REPLY, ECHO_REPLY]);
+    expect(await decisionOf(first)).toBe("allowed");
+    // The limit is 1, so the next new message is over it: the retry didn't use up a slot twice.
+    await run(e, [await inbound(userId)]);
+    expect(sent[2]).toMatch(/^Abeg, slow down small/);
+  });
+
+  it("a retried 'slow down' notice is sent again, not the echo", async () => {
+    const sent = captureSends();
+    const e = { ...env, RATE_LIMIT_MESSAGES: "1" } as unknown as Env;
+    const userId = await makeUser();
+    await run(e, [await inbound(userId)]);
+    const second = await inbound(userId);
+    await run(e, [second]);
+    await run(e, [second], 2);
+    expect(await decisionOf(second)).toBe("notice");
+    expect(sent.slice(1).every((t) => t.startsWith("Abeg, slow down small"))).toBe(true);
+    expect(sent).toHaveLength(3);
+  });
+
+  it("a blocked message stays silent on retry", async () => {
+    const sent = captureSends();
+    const e = { ...env, RATE_LIMIT_MESSAGES: "1" } as unknown as Env;
+    const userId = await makeUser();
+    await run(e, [await inbound(userId), await inbound(userId)]);
+    const third = await inbound(userId);
+    await run(e, [third]);
+    await run(e, [third], 2);
+    expect(await decisionOf(third)).toBe("blocked");
+    expect(sent).toHaveLength(2); // echo + one notice, nothing for the blocked message
+  });
+
+  it("keeps messages for later when the WhatsApp token is missing", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const e = { ...env, WHATSAPP_TOKEN: "" } as unknown as Env;
+    const batch = createMessageBatch("sabi-inbound", [
+      { id: "t1", timestamp: new Date(), attempts: 1, body: job(await makeUser()) },
+    ]);
+    const ctx = createExecutionContext();
+    await handleQueueBatch(batch, e);
+    const result = await getQueueResult(batch, ctx);
+    expect(result.retryBatch.retry).toBe(true);
+    expect(String(error.mock.calls[0]![0])).toContain("WHATSAPP_TOKEN");
   });
 });

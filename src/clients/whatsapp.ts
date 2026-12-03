@@ -1,3 +1,5 @@
+import { requireSecrets } from "../lib/config";
+
 // WhatsApp Cloud API client (Meta Graph API). Docs: https://developers.facebook.com/docs/whatsapp/cloud-api
 // Never log the token or phone numbers. Errors carry only status, Meta's error code and a short message.
 
@@ -26,8 +28,9 @@ export class WhatsAppError extends Error {
 }
 
 export function whatsAppConfigFromEnv(env: Env): WhatsAppConfig {
+  const { WHATSAPP_TOKEN } = requireSecrets(env, ["WHATSAPP_TOKEN"]);
   return {
-    token: env.WHATSAPP_TOKEN,
+    token: WHATSAPP_TOKEN,
     phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
     graphVersion: env.WHATSAPP_GRAPH_VERSION,
   };

@@ -12,4 +12,6 @@ export interface InboundJob {
   mediaId?: string;
   mimeType?: string;
   replyId?: string;
+  /** The message contained a seed phrase or private key (already hidden in `text`). */
+  secretWarning?: boolean;
 }
