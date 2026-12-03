@@ -37,8 +37,9 @@ export async function handleQueueBatch(
 }
 
 async function processInbound(job: InboundJob, env: Env, client: WhatsAppClient): Promise<void> {
-  // Blue ticks + "typing…". Not critical: if it fails, still reply.
-  await client.markRead(job.waMessageId).catch((err: unknown) => {
+  // Blue ticks + "typing…" run at the same time as the reply, so they don't slow it down.
+  // Not critical: if marking read fails, the reply still goes out.
+  const markRead = client.markRead(job.waMessageId).catch((err: unknown) => {
     console.warn(
       JSON.stringify({
         event: "wa_mark_read_failed",
@@ -47,7 +48,7 @@ async function processInbound(job: InboundJob, env: Env, client: WhatsAppClient)
     );
   });
 
-  const outId = await client.sendText(job.waId, ECHO_REPLY);
+  const [outId] = await Promise.all([client.sendText(job.waId, ECHO_REPLY), markRead]);
   await env.DB.prepare(
     `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
      VALUES (?, ?, ?, 'out', 'text', ?, ?)`,

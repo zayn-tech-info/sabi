@@ -26,10 +26,11 @@
   ],
 
   // The queue lets the WhatsApp webhook answer Meta in milliseconds while slow work runs afterwards.
+  // max_batch_timeout 0 = deliver right away (don't wait to fill a batch), so replies are fast.
   "queues": {
     "producers": [{ "binding": "INBOUND_QUEUE", "queue": "sabi-inbound" }],
     "consumers": [
-      { "queue": "sabi-inbound", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 3 },
+      { "queue": "sabi-inbound", "max_batch_size": 10, "max_batch_timeout": 0, "max_retries": 3 },
     ],
   },
 

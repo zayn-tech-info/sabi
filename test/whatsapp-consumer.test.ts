@@ -65,14 +65,17 @@ describe("queue consumer (echo reply)", () => {
     const result = await getQueueResult(batch, ctx);
 
     expect(result.explicitAcks).toEqual(["q1"]);
+    // Both calls happen (at the same time), so check them without relying on order.
     expect(calls).toHaveLength(2);
-    expect(calls[0]).toMatchObject({ url: GRAPH, auth: "Bearer test-token" });
-    expect(calls[0]!.body).toMatchObject({
+    for (const c of calls) expect(c).toMatchObject({ url: GRAPH, auth: "Bearer test-token" });
+    const read = calls.find((c) => c.body.status === "read");
+    const send = calls.find((c) => c.body.type === "text");
+    expect(read!.body).toMatchObject({
       messaging_product: "whatsapp",
       status: "read",
       message_id: "wamid.IN-1",
     });
-    expect(calls[1]!.body).toMatchObject({
+    expect(send!.body).toMatchObject({
       messaging_product: "whatsapp",
       to: "2348000000001",
       type: "text",
