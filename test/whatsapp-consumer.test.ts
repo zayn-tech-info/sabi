@@ -7,11 +7,11 @@ import {
   CLAIM_STALE_MS,
   SECRET_WARNING,
   UNSUPPORTED_REPLY,
-  VOICE_SOON_REPLY,
   handleQueueBatch,
   type Answerer,
 } from "../src/queue/consumer";
 import type { InboundJob } from "../src/queue/types";
+import { NOT_HEARD_REPLY, STT_KEYWORDS } from "../src/voice/transcribe";
 
 const client = new WhatsAppClient({
   token: "test-token",
@@ -325,17 +325,11 @@ describe("queue consumer: what gets answered how", () => {
     });
   });
 
-  it("voice notes and stickers get a short note, without calling the brain", async () => {
+  it("stickers get a short note, without calling the brain", async () => {
     const sent = captureSends();
     const userId = await makeUser();
     const fake = vi.fn<Answerer>();
     const batch = createMessageBatch("sabi-inbound", [
-      {
-        id: "v1",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { ...job(userId), kind: "audio", text: undefined },
-      },
       {
         id: "u1",
         timestamp: new Date(),
@@ -345,8 +339,8 @@ describe("queue consumer: what gets answered how", () => {
     ]);
     const ctx = createExecutionContext();
     await handleQueueBatch(batch, env, client, fake);
-    expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(["v1", "u1"]);
-    expect(sent).toEqual([VOICE_SOON_REPLY, UNSUPPORTED_REPLY]);
+    expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(["u1"]);
+    expect(sent).toEqual([UNSUPPORTED_REPLY]);
     expect(fake).not.toHaveBeenCalled();
   });
 
@@ -410,5 +404,158 @@ describe("queue consumer: each message answered exactly once", () => {
       .bind(j.userId)
       .first<{ props_json: string }>();
     expect(JSON.parse(ev!.props_json)).toMatchObject({ via: "queue" });
+  });
+});
+
+describe("queue consumer: voice notes (Speko speech to text)", () => {
+  const MEDIA_ID = "900000000000001";
+  const DOWNLOAD = "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1";
+  const SPEKO = "https://api.speko.dev/v1/transcribe";
+
+  /** Fakes WhatsApp (media + sends) and Speko. `stt` is the transcript, or an HTTP error status. */
+  function voiceFetch(stt: string | number) {
+    const sent: string[] = [];
+    const speko: { headers: Headers; bytes: number }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === `https://graph.facebook.com/v27.0/${MEDIA_ID}`) {
+        return graphResponse(200, {
+          url: DOWNLOAD,
+          mime_type: "audio/ogg; codecs=opus",
+          file_size: 4,
+          id: MEDIA_ID,
+        });
+      }
+      if (url === DOWNLOAD) return new Response(new Uint8Array([79, 103, 103, 83]));
+      if (url === SPEKO) {
+        speko.push({
+          headers: new Headers(init?.headers),
+          bytes: (init?.body as ArrayBuffer).byteLength,
+        });
+        if (typeof stt === "number") return graphResponse(stt, { error: "down", code: "X" });
+        const done = { text: stt, provider: "assemblyai", model: "m", confidence: 0.9 };
+        return new Response(`event: done\ndata: ${JSON.stringify(done)}\n\n`, {
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      }
+      const body = JSON.parse(String(init?.body)) as { status?: string; text?: { body: string } };
+      if (body.status === "read") return graphResponse(200, { success: true });
+      sent.push(body.text!.body);
+      return graphResponse(200, { messages: [{ id: `wamid.${crypto.randomUUID()}` }] });
+    });
+    return { sent, speko };
+  }
+
+  async function voiceJob(userId: string): Promise<InboundJob> {
+    const j: InboundJob = {
+      ...(await inbound(userId)),
+      kind: "audio",
+      text: undefined,
+      mediaId: MEDIA_ID,
+      mimeType: "audio/ogg; codecs=opus",
+      voice: true,
+    };
+    await env.DB.prepare("UPDATE messages SET kind = 'audio', text = NULL WHERE wa_message_id = ?")
+      .bind(j.waMessageId)
+      .run();
+    return j;
+  }
+
+  async function storedText(j: InboundJob): Promise<string | null> {
+    const row = await env.DB.prepare("SELECT text FROM messages WHERE wa_message_id = ?")
+      .bind(j.waMessageId)
+      .first<{ text: string | null }>();
+    return row?.text ?? null;
+  }
+
+  it("transcribes the voice note, answers in text and keeps the transcript", async () => {
+    const { sent, speko } = voiceFetch("Abeg wetin be SOL price today");
+    const userId = await makeUser();
+    const j = await voiceJob(userId);
+    const seen: unknown[] = [];
+    const fake: Answerer = async (_e, args) => {
+      seen.push(args);
+      return { text: "SOL na ₦300,000", outcome: "answered" };
+    };
+    const batch = createMessageBatch("sabi-inbound", [
+      { id: "a1", timestamp: new Date(), attempts: 1, body: j },
+    ]);
+    const ctx = createExecutionContext();
+    await handleQueueBatch(batch, env, client, fake);
+    expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(["a1"]);
+
+    expect(seen).toEqual([
+      { userId, text: "Abeg wetin be SOL price today", waMessageId: j.waMessageId, voice: true },
+    ]);
+    expect(sent).toEqual(["SOL na ₦300,000"]);
+    expect(await storedText(j)).toBe("Abeg wetin be SOL price today");
+
+    // Speko got the audio, an English hint (Pidgin is English-based) and the crypto words.
+    expect(speko).toHaveLength(1);
+    expect(speko[0]!.bytes).toBe(4);
+    expect(speko[0]!.headers.get("authorization")).toBe("Bearer test-speko-key");
+    expect(speko[0]!.headers.get("content-type")).toBe("audio/ogg; codecs=opus");
+    expect(JSON.parse(speko[0]!.headers.get("x-speko-intent")!)).toEqual({ language: "en" });
+    expect(JSON.parse(speko[0]!.headers.get("x-speko-stt-options")!)).toEqual({
+      keywords: STT_KEYWORDS,
+    });
+
+    const ev = await env.DB.prepare(
+      "SELECT props_json FROM events WHERE user_id = ? AND name = 'reply_sent'",
+    )
+      .bind(userId)
+      .first<{ props_json: string }>();
+    expect(JSON.parse(ev!.props_json)).toMatchObject({ voice: true, stt: "assemblyai/m" });
+  });
+
+  it("Yoruba speakers get a Yoruba hint", async () => {
+    const { speko } = voiceFetch("Ẹ jọ̀ọ́, èló ni Solana");
+    const userId = await makeUser();
+    await env.DB.prepare("UPDATE users SET language = 'yo' WHERE id = ?").bind(userId).run();
+    await run(env, [await voiceJob(userId)]);
+    expect(JSON.parse(speko[0]!.headers.get("x-speko-intent")!)).toEqual({ language: "yo" });
+  });
+
+  it("asks the user to try again when Speko fails, in their language", async () => {
+    const { sent } = voiceFetch(503);
+    const fake = vi.fn<Answerer>();
+    const userId = await makeUser();
+    await env.DB.prepare("UPDATE users SET language = 'en' WHERE id = ?").bind(userId).run();
+    const batch = createMessageBatch("sabi-inbound", [
+      { id: "a2", timestamp: new Date(), attempts: 1, body: await voiceJob(userId) },
+    ]);
+    const ctx = createExecutionContext();
+    await handleQueueBatch(batch, env, client, fake);
+    expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(["a2"]);
+    expect(sent).toEqual([NOT_HEARD_REPLY.en]);
+    expect(fake).not.toHaveBeenCalled();
+  });
+
+  it("a silent voice note (only 'hmm') also gets 'send again'", async () => {
+    const { sent } = voiceFetch("Hmm.");
+    const fake = vi.fn<Answerer>();
+    const batch = createMessageBatch("sabi-inbound", [
+      { id: "a3", timestamp: new Date(), attempts: 1, body: await voiceJob(await makeUser()) },
+    ]);
+    await handleQueueBatch(batch, env, client, fake);
+    expect(sent).toEqual([NOT_HEARD_REPLY.pcm]);
+    expect(fake).not.toHaveBeenCalled();
+  });
+
+  it("secret words read out loud: warns, stores them hidden, never calls the brain", async () => {
+    const phrase =
+      "abandon ability able about above absent absorb abstract absurd abuse access accident";
+    const { sent } = voiceFetch(`my words are ${phrase}`);
+    const fake = vi.fn<Answerer>();
+    const j = await voiceJob(await makeUser());
+    const batch = createMessageBatch("sabi-inbound", [
+      { id: "a4", timestamp: new Date(), attempts: 1, body: j },
+    ]);
+    await handleQueueBatch(batch, env, client, fake);
+    expect(sent).toEqual([SECRET_WARNING]);
+    expect(fake).not.toHaveBeenCalled();
+    const stored = await storedText(j);
+    expect(stored).toContain("[hidden by Sabi]");
+    expect(stored).not.toContain("abandon ability");
   });
 });

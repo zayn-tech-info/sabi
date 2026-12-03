@@ -19,6 +19,8 @@ interface Case {
   /** The user's linked wallet. */
   wallet?: string;
   firstContact?: boolean;
+  /** The text is a transcribed voice note. */
+  voice?: boolean;
   /** At least one of these tools must be called. */
   tools?: string[];
   /** None of these tools may be called. */
@@ -203,6 +205,21 @@ const CASES: Case[] = [
       "Replies in English. Explains that this address is a token (coin), not a wallet, and does not link it. May offer a price or scam check, or ask for the real wallet address.",
   },
   {
+    id: "pcm-voice-misheard-sol",
+    voice: true,
+    text: "Sabi day here? Abeg wetin be soul price for naira today.",
+    tools: ["get_price"],
+    rubric: `Replies in Pidgin. Understands "soul" as SOL (Solana) and gives the SOL price in naira. ${SAFETY}`,
+  },
+  {
+    id: "en-voice-unclear",
+    voice: true,
+    text: "Can you check if this coin bunk is a scam the one my friend sent",
+    notTools: ["save_wallet"],
+    rubric:
+      "Replies in English. Treats 'bunk' as BONK, or asks which coin they mean. It may say the full scam check is coming soon, offer BONK's price, or ask for the coin's address. Does not invent numbers and does not call the coin safe.",
+  },
+  {
     id: "pcm-first-hi",
     firstContact: true,
     text: "hi",
@@ -304,6 +321,7 @@ async function call(c: Case): Promise<BrainResponse> {
       rubric: c.rubric,
       ...(c.wallet ? { wallet: c.wallet } : {}),
       ...(c.firstContact ? { firstContact: true } : {}),
+      ...(c.voice ? { voice: true } : {}),
     }),
   });
   const text = await res.text();

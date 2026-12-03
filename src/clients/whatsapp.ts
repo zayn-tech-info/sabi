@@ -11,6 +11,9 @@ export interface WhatsAppConfig {
   timeoutMs?: number;
 }
 
+/** Biggest incoming file Sabi downloads (a few minutes of voice note is well under 1 MB). */
+export const MAX_MEDIA_BYTES = 10_000_000;
+
 export class WhatsAppError extends Error {
   constructor(
     message: string,
@@ -91,20 +94,30 @@ export class WhatsAppClient {
     return res.messages?.[0]?.id ?? "";
   }
 
-  /** Downloads incoming media (e.g. a voice note). Two steps: get a short-lived URL, then fetch it. */
-  async downloadMedia(mediaId: string): Promise<{ data: ArrayBuffer; mimeType: string }> {
-    const meta = await this.graph<{ url?: string; mime_type?: string }>(`/${mediaId}`, {
-      method: "GET",
-    });
-    if (!meta.url) throw new WhatsAppError("Media has no download URL", 404);
-    const res = await this.fetchWithTimeout(meta.url, {
-      headers: { Authorization: `Bearer ${this.cfg.token}` },
-    });
-    if (!res.ok) throw new WhatsAppError(`Media download failed`, res.status);
-    return {
-      data: await res.arrayBuffer(),
-      mimeType: meta.mime_type ?? "application/octet-stream",
-    };
+  /**
+   * Downloads incoming media (e.g. a voice note). Two steps: get a short-lived URL (valid 5 minutes),
+   * then fetch it. Refuses files over `maxBytes`. If the URL has already expired (404), gets a new one.
+   */
+  async downloadMedia(
+    mediaId: string,
+    maxBytes = MAX_MEDIA_BYTES,
+  ): Promise<{ data: ArrayBuffer; mimeType: string }> {
+    for (let attempt = 0; ; attempt++) {
+      const meta = await this.graph<{ url?: string; mime_type?: string; file_size?: number }>(
+        `/${mediaId}`,
+        { method: "GET" },
+      );
+      if (!meta.url) throw new WhatsAppError("Media has no download URL", 404);
+      if ((meta.file_size ?? 0) > maxBytes) throw new WhatsAppError("Media is too large", 413);
+      const res = await this.fetchWithTimeout(meta.url, {
+        headers: { Authorization: `Bearer ${this.cfg.token}` },
+      });
+      if (res.status === 404 && attempt === 0) continue;
+      if (!res.ok) throw new WhatsAppError(`Media download failed`, res.status);
+      const data = await res.arrayBuffer();
+      if (data.byteLength > maxBytes) throw new WhatsAppError("Media is too large", 413);
+      return { data, mimeType: meta.mime_type ?? "application/octet-stream" };
+    }
   }
 
   /**

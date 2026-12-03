@@ -109,11 +109,19 @@ async function saveInbound(
 ): Promise<boolean> {
   const res = await db
     .prepare(
-      `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
-       VALUES (?, ?, ?, 'in', ?, ?, ?)
+      `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, media_id, created_at)
+       VALUES (?, ?, ?, 'in', ?, ?, ?, ?)
        ON CONFLICT(wa_message_id) DO NOTHING`,
     )
-    .bind(crypto.randomUUID(), msg.waMessageId, userId, msg.kind, msg.text ?? null, now)
+    .bind(
+      crypto.randomUUID(),
+      msg.waMessageId,
+      userId,
+      msg.kind,
+      msg.text ?? null,
+      msg.mediaId ?? null,
+      now,
+    )
     .run();
   return res.meta.changes > 0;
 }
@@ -129,6 +137,7 @@ function toJob(msg: InboundMessage, userId: string, secretWarning: boolean): Inb
     ...(msg.text !== undefined ? { text: msg.text } : {}),
     ...(msg.mediaId ? { mediaId: msg.mediaId } : {}),
     ...(msg.mimeType ? { mimeType: msg.mimeType } : {}),
+    ...(msg.voice ? { voice: true } : {}),
     ...(msg.replyId ? { replyId: msg.replyId } : {}),
   };
 }

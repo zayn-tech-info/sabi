@@ -57,6 +57,7 @@ describe("parseWebhook", () => {
       kind: "audio",
       mediaId: "900000000000001",
       mimeType: "audio/ogg; codecs=opus",
+      voice: true,
     });
   });
   it("parses a button reply", () => {

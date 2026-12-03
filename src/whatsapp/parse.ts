@@ -15,6 +15,8 @@ export interface InboundMessage {
   text?: string;
   mediaId?: string;
   mimeType?: string;
+  /** Audio only: true when recorded with WhatsApp's mic button (a voice note). */
+  voice?: boolean;
   /** For button / list replies: the id of the option the user tapped. */
   replyId?: string;
   /** The original WhatsApp message type (e.g. "image", "sticker") when kind is "unsupported". */
@@ -73,7 +75,9 @@ function parseMessage(m: unknown): InboundMessage | null {
     const mediaId = str(m.audio.id);
     if (!mediaId) return null;
     const mimeType = str(m.audio.mime_type);
-    return { ...base, kind: "audio", mediaId, ...(mimeType ? { mimeType } : {}) };
+    // voice: true = recorded with the mic button; false = an audio file someone shared.
+    const voice = m.audio.voice === true;
+    return { ...base, kind: "audio", mediaId, voice, ...(mimeType ? { mimeType } : {}) };
   }
   if (type === "interactive" && isObj(m.interactive)) {
     const reply = isObj(m.interactive.button_reply)

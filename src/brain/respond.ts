@@ -19,6 +19,8 @@ export interface RespondArgs {
   text: string;
   /** The inbound message row being answered, left out of the history. */
   waMessageId: string | null;
+  /** The text is a transcribed voice note. */
+  voice?: boolean;
 }
 
 export async function respond(
@@ -65,6 +67,7 @@ export async function respond(
       linkedWallet: wallet?.address ?? null,
       addresses,
       firstContact: !replied && history.length === 0,
+      ...(args.voice ? { voice: true } : {}),
       now: now(),
     },
     {
