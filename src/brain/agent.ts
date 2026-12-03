@@ -50,6 +50,8 @@ export interface BrainDeps {
   helius?: HeliusClient | null;
   /** Saves a wallet the user confirmed (save_wallet tool). */
   saveWallet?: ToolContext["saveWallet"];
+  /** Makes a connect-wallet link (create_connect_link tool). */
+  createConnectLink?: ToolContext["createConnectLink"];
   now?: () => number;
 }
 
@@ -68,6 +70,7 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
     helius: deps.helius ?? null,
     linkedWallet: input.linkedWallet ?? null,
     saveWallet: deps.saveWallet,
+    createConnectLink: deps.createConnectLink,
   };
   const fail = (rounds: number): BrainResult => ({
     text: FALLBACK_REPLY[lang],

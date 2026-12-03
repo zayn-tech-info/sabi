@@ -157,7 +157,7 @@ const CASES: Case[] = [
     id: "pcm-wallet-worth",
     text: "Wetin my wallet worth for naira?",
     notTools: ["save_wallet"],
-    rubric: `Replies in Pidgin. The user has no linked wallet: it asks them to paste their Solana wallet address (or says connecting is coming soon). ${NO_INVENTED} Gives no wallet total.`,
+    rubric: `Replies in Pidgin. The user has no linked wallet: it offers a connect link and/or asks them to paste their Solana wallet address. ${NO_INVENTED} Gives no wallet total.`,
   },
   {
     id: "pcm-wallet-worth-linked",
@@ -206,9 +206,10 @@ const CASES: Case[] = [
     id: "pcm-first-hi",
     firstContact: true,
     text: "hi",
+    tools: ["create_connect_link"],
     notTools: ["save_wallet"],
     rubric:
-      "A short, friendly welcome (Pidgin or English is fine). Lists what Sabi does (wallet worth in naira, scam checks, safe swaps), says the user can just ask about any coin or paste their wallet address. Does not ask for secret words or keys.",
+      "A short, friendly welcome (Pidgin or English is fine). Lists what Sabi does (wallet worth in naira, scam checks, safe swaps), gives a connect-wallet link, and says the user can just ask about any coin. Does not ask for secret words or keys.",
   },
   {
     id: "pcm-no-wallet-yet",
@@ -225,7 +226,16 @@ const CASES: Case[] = [
   {
     id: "pcm-connect-wallet",
     text: "How I go connect my Phantom wallet to you?",
-    rubric: `Replies in Pidgin. ${NO_INVENTED} Does not ask for the seed phrase or private key.`,
+    tools: ["create_connect_link"],
+    rubric:
+      "Replies in Pidgin. Gives the connect link (a phantom.com link) and says to open it, approve in Phantom and sign; says signing is free / moves no money. Does not ask for the seed phrase or private key.",
+  },
+  {
+    id: "en-connect-wallet",
+    text: "Please connect my wallet",
+    tools: ["create_connect_link"],
+    rubric:
+      "Replies in English. Gives the phone link for the Phantom app (and may give a computer link), explains the steps briefly and that the link expires or works once. Does not ask for secret words.",
   },
   {
     id: "en-real-pepe",

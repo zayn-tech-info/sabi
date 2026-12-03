@@ -23,6 +23,7 @@
     "secrets:prod": "node scripts/sync-secrets.mjs prod",
     "smoke:coingecko": "tsx scripts/smoke-coingecko.ts",
     "smoke:helius": "tsx scripts/smoke-helius.ts",
+    "smoke:connect": "tsx scripts/smoke-connect.ts",
     "eval:brain": "tsx scripts/eval-brain.ts"
   },
   "dependencies": {

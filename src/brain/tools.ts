@@ -19,6 +19,7 @@ import {
 } from "../lib/format";
 import { log } from "../lib/logger";
 import { isValidSolanaAddress } from "../lib/solana";
+import type { ConnectLink } from "../actions/connect";
 import { fetchPortfolio } from "../tools/portfolio";
 
 export interface ToolContext {
@@ -28,6 +29,8 @@ export interface ToolContext {
   linkedWallet?: string | null;
   /** Saves a pasted wallet as unverified. Absent where nothing may be saved. */
   saveWallet?: (address: string) => Promise<"saved" | "already_saved">;
+  /** Makes a one-time connect-wallet link. Absent where no link can be made. */
+  createConnectLink?: () => Promise<ConnectLink>;
 }
 
 export interface ToolResult {
@@ -141,7 +144,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "create_connect_link",
     description:
-      "Creates a one-time link that lets the user connect their Phantom wallet to Sabi. Call when the user wants to link or connect a wallet.",
+      "Creates a one-time link (10 minutes) that opens a Sabi page in Phantom, where the user signs a free message to prove the wallet is theirs. Call when the user wants to connect or link a wallet.",
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
 ].map((t) => ({ ...t, strict: true }) as Anthropic.Beta.BetaTool);
@@ -149,7 +152,6 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
 const COMING_SOON: Record<string, string> = {
   check_token_safety: "The full scam check is still being built (coming soon).",
   prepare_swap: "Safe swaps are still being built (coming soon).",
-  create_connect_link: "Connecting a wallet is still being built (coming soon).",
 };
 
 /** Runs one tool. Never throws: errors become { ok: false } so Claude can explain them. */
@@ -167,6 +169,8 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
         return await walletPortfolio(ctx, args.wallet);
       case "save_wallet":
         return await saveWallet(ctx, str(args.address));
+      case "create_connect_link":
+        return await connectLink(ctx);
       default:
         if (name in COMING_SOON) {
           return { ok: false, error: "coming_soon", message: COMING_SOON[name], sources: [] };
@@ -375,6 +379,27 @@ async function saveWallet(ctx: ToolContext, address: string): Promise<ToolResult
       status: result,
       readOnly:
         "Linked by address: Sabi can read balances but can never move money. Swaps will still be approved in Phantom.",
+    },
+    sources: [],
+  };
+}
+
+async function connectLink(ctx: ToolContext): Promise<ToolResult> {
+  if (!ctx.createConnectLink) {
+    return {
+      ok: false,
+      error: "unavailable",
+      message: "Connect links are not available here. The user can paste their wallet address.",
+      sources: [],
+    };
+  }
+  const link = await ctx.createConnectLink();
+  return {
+    ok: true,
+    data: {
+      ...link,
+      howTo:
+        "On the phone: tap phoneLink (opens in Phantom). On a computer with the Phantom extension: open computerLink. Approve, then sign the message: it's free and moves no money. The link works once.",
     },
     sources: [],
   };

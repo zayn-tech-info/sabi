@@ -55,3 +55,51 @@ export function findSolanaAddresses(text: string): string[] {
   }
   return found;
 }
+
+/** Encodes bytes as base58 (how Solana writes addresses and signatures). */
+export function base58Encode(bytes: Uint8Array): string {
+  let zeros = 0;
+  while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+  const digits: number[] = [];
+  for (const byte of bytes.subarray(zeros)) {
+    let carry = byte;
+    for (let i = 0; i < digits.length; i++) {
+      carry += digits[i]! * 256;
+      digits[i] = carry % 58;
+      carry = Math.floor(carry / 58);
+    }
+    while (carry > 0) {
+      digits.push(carry % 58);
+      carry = Math.floor(carry / 58);
+    }
+  }
+  return (
+    "1".repeat(zeros) +
+    digits
+      .reverse()
+      .map((d) => ALPHABET[d])
+      .join("")
+  );
+}
+
+/**
+ * Checks a wallet's Ed25519 signature (what Phantom's signMessage makes) over a message.
+ * Never throws: a bad key or signature just returns false.
+ */
+export async function verifyEd25519(
+  publicKey: string,
+  message: string | Uint8Array,
+  signature: Uint8Array,
+): Promise<boolean> {
+  try {
+    const key = base58Decode(publicKey);
+    if (!key || key.length !== 32 || signature.length !== 64) return false;
+    const cryptoKey = await crypto.subtle.importKey("raw", key, { name: "Ed25519" }, false, [
+      "verify",
+    ]);
+    const data = typeof message === "string" ? new TextEncoder().encode(message) : message;
+    return await crypto.subtle.verify({ name: "Ed25519" }, cryptoKey, signature, data);
+  } catch {
+    return false;
+  }
+}

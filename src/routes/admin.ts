@@ -2,6 +2,8 @@
 // the URL). Locked by the ADMIN_TOKEN secret (header x-sabi-admin-token). Without ADMIN_TOKEN set, the
 // routes don't exist (404). Responses never contain keys: only check results and public chain data.
 import { Hono } from "hono";
+import { createConnectLink } from "../actions/connect";
+import { phantomBrowseLink } from "../actions/store";
 import { runBrain } from "../brain/agent";
 import { claudeFromEnv } from "../brain/claude";
 import { judgeReply } from "../brain/judge";
@@ -140,6 +142,42 @@ admin.get("/smoke/helius", async (c) => {
   return c.json({ ok, checks, ...(wantRaw ? { raw: trimRaw(raw) } : {}) }, ok ? 200 : 500);
 });
 
+/**
+ * POST /admin/smoke/connect — makes a throwaway test user and a real connect link (no WhatsApp
+ * message is sent for it), for scripts/smoke-connect.ts. `expired: true` makes an expired one.
+ * DELETE /admin/smoke/connect/:userId removes the test user and everything it made.
+ */
+admin.post("/smoke/connect", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { expired?: unknown };
+  const userId = crypto.randomUUID();
+  const now = Date.now();
+  await c.env.DB.prepare("INSERT INTO users (id, wa_id, created_at) VALUES (?, ?, ?)")
+    .bind(userId, `smoke-${userId}`, now)
+    .run();
+  const link = await createConnectLink(
+    c.env,
+    userId,
+    body.expired === true ? now - 11 * 60_000 : now,
+    { silent: true },
+  );
+  return c.json({ userId, ...link });
+});
+
+admin.delete("/smoke/connect/:userId", async (c) => {
+  const userId = c.req.param("userId");
+  const user = await c.env.DB.prepare("SELECT wa_id FROM users WHERE id = ?")
+    .bind(userId)
+    .first<{ wa_id: string }>();
+  // Only test users made by the route above can be deleted here.
+  if (!user?.wa_id.startsWith("smoke-")) return c.json({ error: "not a smoke user" }, 404);
+  await c.env.DB.batch(
+    ["actions", "wallets", "events", "messages"]
+      .map((t) => c.env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(userId))
+      .concat(c.env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId)),
+  );
+  return c.json({ ok: true });
+});
+
 interface BrainRequest {
   text?: unknown;
   history?: unknown;
@@ -156,7 +194,7 @@ interface BrainRequest {
 /**
  * POST /admin/brain — one brain turn, for the eval (scripts/eval-brain.ts). Same path as a
  * WhatsApp text (seed-phrase check, then Claude with tools), without a database user. Nothing is
- * saved: save_wallet only records that it was asked to save.
+ * saved: save_wallet only says it saved, and create_connect_link returns example links.
  */
 admin.post("/brain", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as BrainRequest;
@@ -199,6 +237,15 @@ admin.post("/brain", async (c) => {
       cg: coinGeckoFromEnv(c.env),
       helius,
       saveWallet: async () => "saved",
+      // Example links (nothing is created): the eval only checks Sabi sends them.
+      createConnectLink: async () => {
+        const page = new URL("/a/EVAL", c.env.PUBLIC_BASE_URL);
+        return {
+          phoneLink: phantomBrowseLink(page.toString(), page.origin),
+          computerLink: page.toString(),
+          expiresInMinutes: 10,
+        };
+      },
     },
   );
   const ms = Date.now() - started;

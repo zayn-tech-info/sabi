@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>Connect wallet · Sabi</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --text: #111111;
+        --muted: #5c5c5c;
+        --line: #e6e6e6;
+        --soft: #f6f6f4;
+        --accent: #008751; /* Nigerian green */
+        --danger: #b42318;
+        --radius: 8px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        line-height: 1.5;
+        -webkit-text-size-adjust: 100%;
+      }
+      main {
+        max-width: 440px;
+        margin: 0 auto;
+        padding: 24px 16px 40px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 28px;
+      }
+      .logo {
+        width: 32px;
+        height: 32px;
+        border-radius: var(--radius);
+        background: var(--accent);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 18px;
+      }
+      h1 {
+        font-size: 26px;
+        line-height: 1.2;
+        margin: 0 0 8px;
+      }
+      p {
+        margin: 0 0 16px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      ol {
+        margin: 0 0 20px;
+        padding: 0;
+        list-style: none;
+        counter-reset: step;
+      }
+      ol li {
+        counter-increment: step;
+        position: relative;
+        padding: 0 0 12px 36px;
+      }
+      ol li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 24px;
+        height: 24px;
+        border-radius: var(--radius);
+        background: var(--soft);
+        border: 1px solid var(--line);
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--soft);
+        padding: 12px;
+        margin: 0 0 20px;
+      }
+      .card small {
+        display: block;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 13px;
+      }
+      .btn {
+        display: block;
+        width: 100%;
+        min-height: 52px;
+        padding: 14px 16px;
+        border: 0;
+        border-radius: var(--radius);
+        background: var(--accent);
+        color: #fff;
+        font: inherit;
+        font-size: 17px;
+        font-weight: 600;
+        text-align: center;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .btn.secondary {
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--line);
+        margin-top: 10px;
+      }
+      .notice {
+        border-radius: var(--radius);
+        padding: 10px 12px;
+        margin: 0 0 16px;
+        background: #fdecea;
+        color: var(--danger);
+      }
+      .safe {
+        display: flex;
+        gap: 8px;
+        font-size: 14px;
+        color: var(--muted);
+        margin-top: 16px;
+      }
+      .big {
+        font-size: 44px;
+        margin-bottom: 8px;
+      }
+      .wallet {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        background: var(--soft);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 2px 6px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="logo" aria-hidden="true">S</div>
+        <div class="brand">Sabi</div>
+      </header>
+
+      <section id="loading">
+        <h1>Loading…</h1>
+        <p class="muted">Checking your link.</p>
+      </section>
+
+      <section id="ready" hidden>
+        <h1>Connect your wallet</h1>
+        <p class="muted">Prove this Phantom wallet is yours, so Sabi can show what it's worth.</p>
+        <ol>
+          <li>Tap <b>Connect Phantom</b> and approve.</li>
+          <li>Phantom asks you to sign the message below. Tap <b>Sign</b>.</li>
+          <li>Go back to WhatsApp. Sabi will confirm.</li>
+        </ol>
+        <div id="notice" class="notice" role="alert" hidden></div>
+        <div class="card">
+          <small>The message you will sign</small>
+          <pre id="message"></pre>
+        </div>
+        <button id="connect" class="btn" type="button">Connect Phantom</button>
+        <div class="safe">
+          <span aria-hidden="true">🔒</span>
+          <span
+            >Signing is free and does not move any money. Sabi never asks for your 12 secret
+            words.</span
+          >
+        </div>
+      </section>
+
+      <section id="open-phantom" hidden>
+        <h1>Open this in Phantom</h1>
+        <p class="muted">
+          This page must open inside the Phantom app, so it can ask your wallet to sign.
+        </p>
+        <a id="browse" class="btn" href="#">Open in Phantom</a>
+        <a class="btn secondary" href="https://phantom.com/download" rel="noreferrer"
+          >I don't have Phantom yet</a
+        >
+      </section>
+
+      <section id="install" hidden>
+        <h1>Phantom not found</h1>
+        <p class="muted">
+          On a computer, add the Phantom browser extension, then reload this page. On your phone,
+          open the link Sabi sent you on WhatsApp.
+        </p>
+        <a class="btn" href="https://phantom.com/download" rel="noreferrer">Get Phantom</a>
+        <button class="btn secondary" type="button" onclick="location.reload()">
+          I've installed it, reload
+        </button>
+      </section>
+
+      <section id="done" hidden>
+        <div class="big" aria-hidden="true">✅</div>
+        <h1>Wallet connected</h1>
+        <p>Wallet <span id="wallet" class="wallet"></span> is now linked to your Sabi.</p>
+        <p class="muted">
+          Go back to WhatsApp. Sabi can see your balances, but it can never move your money.
+        </p>
+      </section>
+
+      <section id="error" hidden>
+        <div class="big" aria-hidden="true">⚠️</div>
+        <h1 id="error-title">Something went wrong</h1>
+        <p id="error-text" class="muted"></p>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+        var token = location.pathname.split("/").pop() || "";
+        var api = "/api/actions/" + encodeURIComponent(token);
+        var message = "";
+
+        var ERRORS = {
+          not_found: [
+            "Link not found",
+            "This link is not valid. Ask Sabi on WhatsApp for a new one: send “connect my wallet”.",
+          ],
+          expired: [
+            "This link has expired",
+            "Links work for 10 minutes. Ask Sabi on WhatsApp for a new one: send “connect my wallet”.",
+          ],
+          used: [
+            "This link was already used",
+            "Each link works once. If your wallet is not connected, ask Sabi for a new link.",
+          ],
+          network: [
+            "No connection",
+            "We couldn't reach Sabi. Check your internet and reload this page.",
+          ],
+        };
+
+        function show(id) {
+          ["loading", "ready", "open-phantom", "install", "done", "error"].forEach(function (s) {
+            document.getElementById(s).hidden = s !== id;
+          });
+        }
+
+        function fail(code) {
+          var e = ERRORS[code] || ERRORS.network;
+          document.getElementById("error-title").textContent = e[0];
+          document.getElementById("error-text").textContent = e[1];
+          show("error");
+        }
+
+        function notice(text) {
+          var el = document.getElementById("notice");
+          el.textContent = text;
+          el.hidden = !text;
+        }
+
+        function provider() {
+          var p = window.phantom && window.phantom.solana;
+          return p && p.isPhantom ? p : null;
+        }
+
+        function isPhone() {
+          return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        }
+
+        function toBase64(bytes) {
+          var s = "";
+          for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+          return btoa(s);
+        }
+
+        function short(address) {
+          return address.length > 10 ? address.slice(0, 4) + "…" + address.slice(-4) : address;
+        }
+
+        async function post(path, body) {
+          var res = await fetch(api + path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body || {}),
+          });
+          var data = await res.json().catch(function () {
+            return {};
+          });
+          return { ok: res.ok, data: data };
+        }
+
+        async function connect() {
+          var button = document.getElementById("connect");
+          var p = provider();
+          if (!p) return chooseNoProvider();
+          notice("");
+          button.disabled = true;
+          button.textContent = "Waiting for Phantom…";
+          try {
+            var conn = await p.connect();
+            var publicKey = conn.publicKey.toString();
+            button.textContent = "Sign in Phantom…";
+            var signed = await p.signMessage(new TextEncoder().encode(message), "utf8");
+            var signature = signed && signed.signature ? signed.signature : signed;
+            if (signed && signed.publicKey) publicKey = signed.publicKey.toString();
+            button.textContent = "Checking…";
+            var res = await post("/verify-signature", {
+              publicKey: publicKey,
+              signature: toBase64(new Uint8Array(signature)),
+            });
+            if (res.ok) {
+              document.getElementById("wallet").textContent = res.data.wallet || short(publicKey);
+              show("done");
+              return;
+            }
+            var code = res.data.error;
+            if (ERRORS[code]) return fail(code);
+            if (code === "wrong_wallet") {
+              notice(
+                "That's a different wallet. Switch to the right wallet in Phantom and try again.",
+              );
+            } else if (code === "bad_signature") {
+              notice("The signature didn't match. Please try again.");
+            } else {
+              notice("Something went wrong. Please try again.");
+            }
+          } catch (err) {
+            if (err && (err.code === 4001 || /reject|cancel/i.test(String(err.message)))) {
+              notice("You cancelled in Phantom. Tap Connect Phantom to try again.");
+            } else if (err instanceof TypeError) {
+              return fail("network");
+            } else {
+              notice("Phantom didn't finish. Please try again.");
+            }
+          }
+          button.disabled = false;
+          button.textContent = "Connect Phantom";
+        }
+
+        function chooseNoProvider() {
+          if (isPhone()) {
+            document.getElementById("browse").href =
+              "https://phantom.com/ul/browse/" +
+              encodeURIComponent(location.href) +
+              "?ref=" +
+              encodeURIComponent(location.origin);
+            show("open-phantom");
+          } else {
+            show("install");
+          }
+        }
+
+        // Phantom can inject its provider a moment after the page loads.
+        function waitForProvider(ms) {
+          return new Promise(function (resolve) {
+            if (provider()) return resolve(provider());
+            var waited = 0;
+            var timer = setInterval(function () {
+              waited += 100;
+              if (provider() || waited >= ms) {
+                clearInterval(timer);
+                resolve(provider());
+              }
+            }, 100);
+          });
+        }
+
+        async function start() {
+          var res;
+          try {
+            res = await fetch(api);
+          } catch (e) {
+            return fail("network");
+          }
+          var data = await res.json().catch(function () {
+            return {};
+          });
+          if (!res.ok) return fail(data.error);
+          message = data.message || "";
+          document.getElementById("message").textContent = message;
+          post("/open").catch(function () {});
+          if (!(await waitForProvider(1000))) return chooseNoProvider();
+          document.getElementById("connect").addEventListener("click", connect);
+          show("ready");
+        }
+
+        start();
+      })();
+    </script>
+  </body>
+</html>

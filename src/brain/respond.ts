@@ -2,6 +2,7 @@
 // first contact) and history from D1, checks any Solana address in the message, runs language
 // detection, then the main reply, and saves the detected language.
 import type Anthropic from "@anthropic-ai/sdk";
+import { createConnectLink } from "../actions/connect";
 import { coinGeckoFromEnv, type CoinGeckoClient } from "../clients/coingecko";
 import { heliusFromEnv, type AccountKind, type HeliusClient } from "../clients/helius";
 import { trackEvent } from "../lib/events";
@@ -72,6 +73,14 @@ export async function respond(
       helius,
       now,
       saveWallet: (address) => saveWallet(env.DB, args.userId, address, now()),
+      createConnectLink: async () => {
+        const { phoneLink, computerLink, expiresInMinutes } = await createConnectLink(
+          env,
+          args.userId,
+          now(),
+        );
+        return { phoneLink, computerLink, expiresInMinutes };
+      },
     },
   );
 
