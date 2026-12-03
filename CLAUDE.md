@@ -28,6 +28,10 @@
   it): `GET /admin/smoke/*`, locked by the `ADMIN_TOKEN` secret (header `x-sabi-admin-token`; 404 if
   unset). A new session can rotate it without printing it: generate a random value into a scratchpad file
   (umask 077), `wrangler secret put ADMIN_TOKEN < file`, then `ADMIN_TOKEN="$(cat file)" npm run smoke:helius`.
+- **Claude brain** (`src/brain/`): main model `claude-sonnet-5-5`, language detection and eval judge
+  `claude-haiku-5-5` (plan Section 5.1). `ANTHROPIC_API_KEY` lives only in Cloudflare, so the eval runs
+  through the Worker: `ADMIN_TOKEN=... npm run eval:brain` (`POST /admin/brain`, ~21 cases, costs cents).
+  It must pass before merging brain or prompt changes.
 - **WhatsApp:** Graph API `v27.0` (newest working on 2026-12-03). Webhook `/webhooks/whatsapp`;
   the `WHATSAPP_VERIFY_TOKEN` value is never posted on GitHub (public repo).
 - **npm quirk:** some installs hit an npm bug (`reading 'edgesOut'`); `--legacy-peer-deps` works.

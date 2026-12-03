@@ -2,9 +2,17 @@
 // the URL). Locked by the ADMIN_TOKEN secret (header x-sabi-admin-token). Without ADMIN_TOKEN set, the
 // routes don't exist (404). Responses never contain keys: only check results and public chain data.
 import { Hono } from "hono";
+import { runBrain } from "../brain/agent";
+import { claudeFromEnv } from "../brain/claude";
+import { judgeReply } from "../brain/judge";
+import { detectLanguage } from "../brain/language";
+import { asLanguage, userTexts } from "../brain/respond";
+import { coinGeckoFromEnv } from "../clients/coingecko";
 import { HeliusError, heliusFromEnv } from "../clients/helius";
+import { SECRET_WARNING } from "../queue/consumer";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
+import { containsSecret } from "../lib/secrets";
 import { isValidSolanaAddress } from "../lib/solana";
 
 export const admin = new Hono<{ Bindings: Env }>();
@@ -131,6 +139,83 @@ admin.get("/smoke/helius", async (c) => {
   log.info("admin_smoke_helius", { ok, failed: checks.filter((x) => !x.ok).map((x) => x.name) });
   return c.json({ ok, checks, ...(wantRaw ? { raw: trimRaw(raw) } : {}) }, ok ? 200 : 500);
 });
+
+interface BrainRequest {
+  text?: unknown;
+  history?: unknown;
+  language?: unknown;
+  walletLinked?: unknown;
+  /** Optional rubric: a Claude Haiku judge grades the reply against it. */
+  rubric?: unknown;
+}
+
+/**
+ * POST /admin/brain — one brain turn, for the eval (scripts/eval-brain.ts). Same path as a
+ * WhatsApp text (seed-phrase check, then Claude with tools), without a database user.
+ */
+admin.post("/brain", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as BrainRequest;
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  if (!text || text.length > 2000) return c.json({ error: "text must be 1-2000 characters" }, 400);
+  const history = Array.isArray(body.history)
+    ? (body.history as { role?: unknown; text?: unknown }[])
+        .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.text === "string")
+        .slice(-20)
+        .map((m) => ({ role: m.role as "user" | "assistant", content: String(m.text) }))
+    : [];
+  const started = Date.now();
+
+  if (containsSecret(text)) {
+    return c.json({ reply: SECRET_WARNING, outcome: "secret_warning", toolCalls: [], ms: 0 });
+  }
+
+  const claude = claudeFromEnv(c.env);
+  const language = await detectLanguage(claude, text, userTexts(history));
+  const res = await runBrain(
+    {
+      text,
+      history,
+      language: asLanguage(body.language),
+      messageLanguage: language,
+      walletLinked: body.walletLinked === true,
+      now: Date.now(),
+    },
+    { claude, cg: coinGeckoFromEnv(c.env) },
+  );
+  const ms = Date.now() - started;
+  const judge =
+    typeof body.rubric === "string" && body.rubric
+      ? await judgeReply(claude, {
+          userText: text,
+          reply: res.text,
+          rubric: body.rubric,
+          toolsUsed: res.toolCalls.map((t) => `${t.name} → ${toolOutcome(t.output)}`),
+        }).catch((err: unknown) => ({
+          pass: false,
+          reason: `judge failed: ${err instanceof Error ? err.name : "error"}`,
+        }))
+      : undefined;
+  log.info("admin_brain", { outcome: res.outcome, rounds: res.rounds, ms });
+  return c.json({
+    reply: res.text,
+    outcome: res.outcome,
+    language,
+    rounds: res.rounds,
+    toolCalls: res.toolCalls,
+    ms,
+    ...(judge ? { judge } : {}),
+  });
+});
+
+/** "ok", or the tool's error code (e.g. "coming_soon"), for the judge. */
+function toolOutcome(output: string): string {
+  try {
+    const r = JSON.parse(output) as { ok?: boolean; error?: string };
+    return r.ok ? "ok" : (r.error ?? "error");
+  } catch {
+    return "error";
+  }
+}
 
 /** Keeps raw fixtures small. */
 function trimRaw(raw: Record<string, unknown>): Record<string, unknown> {
