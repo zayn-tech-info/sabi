@@ -1,0 +1,14 @@
+# Local secrets for `wrangler dev`. Copy to .dev.vars (gitignored) or run `npm run secrets:dev`
+# to fill it from your environment variables. Values stay EMPTY in this example file.
+# CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID are NOT listed here on purpose:
+# they are only for the wrangler CLI and must never reach the Worker itself.
+WHATSAPP_TOKEN=
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_BUSINESS_ACCOUNT_ID=
+WHATSAPP_APP_SECRET=
+WHATSAPP_VERIFY_TOKEN=
+COINGECKO_API_KEY=
+HELIUS_API_KEY=
+ANTHROPIC_API_KEY=
+SPEKO_API_KEY=
+JUPITER_API_KEY=

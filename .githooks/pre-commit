@@ -1,0 +1,28 @@
+#!/bin/sh
+# Pre-commit hook: blocks commits that contain secrets (API keys, tokens).
+# Enabled automatically by `npm install` (it sets git's core.hooksPath to .githooks).
+
+# 1. Never commit local secret files.
+bad_files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)(\.dev\.vars|\.env)(\.[^/]*)?$' | grep -vE '\.example$')
+if [ -n "$bad_files" ]; then
+  echo "❌ Commit blocked: these files hold secrets and must never be committed:"
+  echo "$bad_files"
+  exit 1
+fi
+
+# 2. Scan the staged changes for secrets.
+if command -v gitleaks >/dev/null 2>&1; then
+  if ! gitleaks git --pre-commit --staged --redact --no-banner -c .gitleaks.toml . ; then
+    echo "❌ Commit blocked: gitleaks found something that looks like a secret (see above)."
+    echo "   Remove it, keep it in an environment variable instead, then commit again."
+    exit 1
+  fi
+else
+  echo "⚠️  gitleaks is not installed, so only a basic secret check ran. Install it: sh scripts/install-gitleaks.sh"
+  pattern='(CG-[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|sk_[A-Za-z0-9_]{24,}|EAA[A-Za-z0-9]{30,}|api-key=[0-9a-fA-F-]{32,}|(WHATSAPP_TOKEN|WHATSAPP_APP_SECRET|COINGECKO_API_KEY|ANTHROPIC_API_KEY|HELIUS_API_KEY|SPEKO_API_KEY|JUPITER_API_KEY|CLOUDFLARE_API_TOKEN)[[:space:]]*[=:][[:space:]]*["'"'"']?[A-Za-z0-9_.-]{12,})'
+  if git diff --cached -U0 --diff-filter=ACMR -- . ':!package-lock.json' | grep -E '^\+' | grep -qE "$pattern"; then
+    echo "❌ Commit blocked: the staged changes look like they contain a secret."
+    exit 1
+  fi
+fi
+exit 0

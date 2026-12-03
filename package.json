@@ -1,0 +1,40 @@
+{
+  "name": "sabi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sabi: the crypto friend that speaks your language. A WhatsApp assistant for Nigerians new to crypto.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cf-typegen": "wrangler types",
+    "secrets:scan": "gitleaks git --redact --no-banner -v -c .gitleaks.toml .",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "secrets:dev": "node scripts/sync-secrets.mjs dev",
+    "secrets:prod": "node scripts/sync-secrets.mjs prod"
+  },
+  "dependencies": {
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.2",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "~4.1.12",
+    "wrangler": "^4.170.0"
+  }
+}
