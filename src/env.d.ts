@@ -4,6 +4,7 @@ interface SabiSecrets {
   WHATSAPP_TOKEN: string;
   WHATSAPP_APP_SECRET: string;
   WHATSAPP_VERIFY_TOKEN: string;
+  COINGECKO_API_KEY: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

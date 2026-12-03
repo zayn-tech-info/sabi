@@ -16,6 +16,7 @@ export default defineConfig(async () => {
             WHATSAPP_TOKEN: "test-token",
             WHATSAPP_APP_SECRET: "test-app-secret",
             WHATSAPP_VERIFY_TOKEN: "test-verify-token",
+            COINGECKO_API_KEY: "test-cg-key",
           },
         },
       }),
