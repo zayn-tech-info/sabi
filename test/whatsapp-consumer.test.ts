@@ -3,6 +3,8 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WhatsAppClient } from "../src/clients/whatsapp";
 import {
+  BUSY_RETRY_SECONDS,
+  CLAIM_STALE_MS,
   SECRET_WARNING,
   UNSUPPORTED_REPLY,
   VOICE_SOON_REPLY,
@@ -159,11 +161,16 @@ describe("queue consumer (reply)", () => {
 });
 
 /** Records every text Sabi sends; marking read always succeeds. */
-function captureSends() {
+/** Records what Sabi sends. The first `failSends` sends fail (WhatsApp down), as before a retry. */
+function captureSends(failSends = 0) {
   const sent: string[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
     const body = JSON.parse(String(init?.body)) as { status?: string; text?: { body: string } };
     if (body.status === "read") return graphResponse(200, { success: true });
+    if (failSends > 0) {
+      failSends--;
+      return graphResponse(503, {});
+    }
     sent.push(body.text!.body);
     return graphResponse(200, { messages: [{ id: `wamid.${crypto.randomUUID()}` }] });
   });
@@ -225,17 +232,20 @@ describe("queue consumer: safety", () => {
   });
 
   it("counts a retried message only once", async () => {
-    const sent = captureSends();
+    const sent = captureSends(1); // WhatsApp fails after the limiter ran: same message again
     const e = { ...env, RATE_LIMIT_MESSAGES: "1" } as unknown as Env;
     const userId = await makeUser();
     const first = await inbound(userId);
-    await run(e, [first]);
-    await run(e, [first], 2); // WhatsApp failed after the limiter ran: same message again
-    expect(sent).toEqual([ECHO_REPLY, ECHO_REPLY]);
+    const r1 = await run(e, [first]);
+    expect(r1.retryMessages.map((m) => m.msgId)).toEqual(["m0"]);
+    // The failed try released its claim, so the retry answers at once (not "busy").
+    const r2 = await run(e, [first], 2);
+    expect(r2.explicitAcks).toEqual(["m0"]);
+    expect(sent).toEqual([ECHO_REPLY]);
     expect(await decisionOf(first)).toBe("allowed");
     // The limit is 1, so the next new message is over it: the retry didn't use up a slot twice.
     await run(e, [await inbound(userId)]);
-    expect(sent[2]).toMatch(/^Abeg, slow down small/);
+    expect(sent[1]).toMatch(/^Abeg, slow down small/);
   });
 
   it("a retried 'slow down' notice is sent again, not the echo", async () => {
@@ -244,11 +254,14 @@ describe("queue consumer: safety", () => {
     const userId = await makeUser();
     await run(e, [await inbound(userId)]);
     const second = await inbound(userId);
-    await run(e, [second]);
+    vi.restoreAllMocks();
+    const retried = captureSends(1);
+    await run(e, [second]); // the notice fails to send
     await run(e, [second], 2);
     expect(await decisionOf(second)).toBe("notice");
-    expect(sent.slice(1).every((t) => t.startsWith("Abeg, slow down small"))).toBe(true);
-    expect(sent).toHaveLength(3);
+    expect(sent).toEqual([ECHO_REPLY]);
+    expect(retried).toHaveLength(1);
+    expect(retried[0]).toMatch(/^Abeg, slow down small/);
   });
 
   it("a blocked message stays silent on retry", async () => {
@@ -352,5 +365,50 @@ describe("queue consumer: what gets answered how", () => {
       await handleQueueBatch(batch, env, client, fake);
     })();
     expect(fake).not.toHaveBeenCalled();
+  });
+});
+
+describe("queue consumer: each message answered exactly once", () => {
+  async function setClaim(j: InboundJob, claimedAt: number) {
+    await env.DB.prepare("UPDATE messages SET claimed_at = ? WHERE wa_message_id = ?")
+      .bind(claimedAt, j.waMessageId)
+      .run();
+  }
+
+  it("two deliveries of the same message give one reply", async () => {
+    const sent = captureSends();
+    const j = await inbound(await makeUser());
+    expect((await run(env, [j])).explicitAcks).toEqual(["m0"]);
+    expect((await run(env, [j], 2)).explicitAcks).toEqual(["m0"]);
+    expect(sent).toEqual([ECHO_REPLY]);
+  });
+
+  it("while the fast path is still answering, the queue checks again in 30 s", async () => {
+    const sent = captureSends();
+    const j = await inbound(await makeUser());
+    await setClaim(j, Date.now());
+    const batch = createMessageBatch("sabi-inbound", [
+      { id: "busy", timestamp: new Date(), attempts: 1, body: j },
+    ]);
+    const retry = vi.spyOn(batch.messages[0]!, "retry");
+    const ctx = createExecutionContext();
+    await handleQueueBatch(batch, env, client, brain);
+    expect((await getQueueResult(batch, ctx)).retryMessages.map((m) => m.msgId)).toEqual(["busy"]);
+    expect(retry).toHaveBeenCalledWith({ delaySeconds: BUSY_RETRY_SECONDS });
+    expect(sent).toEqual([]);
+  });
+
+  it("if the fast path died (old claim), the queue answers", async () => {
+    const sent = captureSends();
+    const j = await inbound(await makeUser());
+    await setClaim(j, Date.now() - CLAIM_STALE_MS - 1000);
+    expect((await run(env, [j])).explicitAcks).toEqual(["m0"]);
+    expect(sent).toEqual([ECHO_REPLY]);
+    const ev = await env.DB.prepare(
+      "SELECT props_json FROM events WHERE user_id = ? AND name = 'reply_sent'",
+    )
+      .bind(j.userId)
+      .first<{ props_json: string }>();
+    expect(JSON.parse(ev!.props_json)).toMatchObject({ via: "queue" });
   });
 });

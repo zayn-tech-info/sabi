@@ -1,8 +1,19 @@
 import { generateMnemonic } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
+import {
+  createExecutionContext,
+  createMessageBatch,
+  getQueueResult,
+  waitOnExecutionContext,
+} from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
+import { respond } from "../src/brain/respond";
+import { WhatsAppClient } from "../src/clients/whatsapp";
 import { app } from "../src/index";
+import { handleQueueBatch, type Answerer } from "../src/queue/consumer";
+import type { InboundJob } from "../src/queue/types";
+import { fastPathDeps } from "../src/routes/whatsapp";
 import { signBody } from "../src/whatsapp/signature";
 import status from "./fixtures/whatsapp/status.json";
 import text from "./fixtures/whatsapp/text.json";
@@ -164,5 +175,68 @@ describe("POST /webhooks/whatsapp: seed phrases and private keys", () => {
     const { e, send } = testEnv();
     await post(textPayload(), e);
     expect((send.mock.calls as unknown[][])[0]![0]).not.toHaveProperty("secretWarning");
+  });
+});
+
+describe("POST /webhooks/whatsapp: fast path (answer now, queue as safety net)", () => {
+  it("answers right after the 200; the later queue copy is acked without a second reply", async () => {
+    const sent: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { status?: string; text?: { body: string } };
+      if (body.status !== "read") sent.push(body.text!.body);
+      return new Response(
+        JSON.stringify(
+          body.status === "read"
+            ? { success: true }
+            : { messages: [{ id: `wamid.${crypto.randomUUID()}` }] },
+        ),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    const wa = new WhatsAppClient({ token: "t", phoneNumberId: "111", graphVersion: "v27.0" });
+    const answer: Answerer = async () => ({ text: "fast reply" });
+    fastPathDeps.answer = answer;
+    fastPathDeps.client = () => wa;
+    try {
+      const { e, send } = testEnv();
+      const ctx = createExecutionContext();
+      const body = JSON.stringify(textPayload(undefined, "2348000000077"));
+      const res = await app.request(
+        URL,
+        {
+          method: "POST",
+          body,
+          headers: { "X-Hub-Signature-256": await signBody(body, "test-app-secret") },
+        },
+        e,
+        ctx,
+      );
+      expect(res.status).toBe(200);
+      await waitOnExecutionContext(ctx);
+      expect(sent).toEqual(["fast reply"]);
+
+      // The queue delivers the same message later: already answered, so ack and stay quiet.
+      const job = (send.mock.calls[0] as unknown as [InboundJob])[0];
+      const batch = createMessageBatch("sabi-inbound", [
+        { id: "late", timestamp: new Date(), attempts: 1, body: job },
+      ]);
+      const qctx = createExecutionContext();
+      await handleQueueBatch(batch, e, wa, answer);
+      expect((await getQueueResult(batch, qctx)).explicitAcks).toEqual(["late"]);
+      expect(sent).toHaveLength(1);
+
+      const ev = await env.DB.prepare(
+        "SELECT props_json FROM events WHERE user_id = ? AND name = 'reply_sent'",
+      )
+        .bind(job.userId)
+        .first<{ props_json: string }>();
+      const props = JSON.parse(ev!.props_json) as { via: string; waitMs: number };
+      expect(props.via).toBe("fast");
+      expect(props.waitMs).toBeGreaterThanOrEqual(0);
+    } finally {
+      fastPathDeps.answer = respond;
+      delete fastPathDeps.client;
+      vi.restoreAllMocks();
+    }
   });
 });
