@@ -24,6 +24,10 @@
 - **Live URL:** https://sabi.gift-card-balance-checker.workers.dev (D1 `sabi`, queue `sabi-inbound`).
   Messages that fail all retries wait in the dead-letter queue `sabi-inbound-dlq` (no consumer yet).
   New DB changes = a new file in `migrations/`, then `wrangler d1 migrations apply sabi --remote`.
+- **Live checks with Worker-only keys** (e.g. Helius, whose key goes in the URL so the proxy can't add
+  it): `GET /admin/smoke/*`, locked by the `ADMIN_TOKEN` secret (header `x-sabi-admin-token`; 404 if
+  unset). A new session can rotate it without printing it: generate a random value into a scratchpad file
+  (umask 077), `wrangler secret put ADMIN_TOKEN < file`, then `ADMIN_TOKEN="$(cat file)" npm run smoke:helius`.
 - **WhatsApp:** Graph API `v27.0` (newest working on 2026-12-03). Webhook `/webhooks/whatsapp`;
   the `WHATSAPP_VERIFY_TOKEN` value is never posted on GitHub (public repo).
 - **npm quirk:** some installs hit an npm bug (`reading 'edgesOut'`); `--legacy-peer-deps` works.

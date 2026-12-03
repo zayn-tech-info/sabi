@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import landingPage from "../web/index.html";
 import { handleQueueBatch } from "./queue/consumer";
+import { admin } from "./routes/admin";
 import { whatsapp } from "./routes/whatsapp";
 
 // The Sabi Worker: web pages, API routes, the WhatsApp webhook and the queue consumer.
@@ -14,6 +15,9 @@ app.get("/health", (c) => c.json({ ok: true }));
 
 // WhatsApp webhook: verification (GET) and incoming messages (POST).
 app.route("/webhooks/whatsapp", whatsapp);
+
+// Admin-only live checks (locked by the ADMIN_TOKEN secret; 404 when it is not set).
+app.route("/admin", admin);
 
 export default {
   fetch: app.fetch,
