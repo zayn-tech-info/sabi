@@ -21,7 +21,8 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "secrets:dev": "node scripts/sync-secrets.mjs dev",
     "secrets:prod": "node scripts/sync-secrets.mjs prod",
-    "smoke:coingecko": "tsx scripts/smoke-coingecko.ts"
+    "smoke:coingecko": "tsx scripts/smoke-coingecko.ts",
+    "smoke:helius": "tsx scripts/smoke-helius.ts"
   },
   "dependencies": {
     "@scure/bip39": "^2.4.0",

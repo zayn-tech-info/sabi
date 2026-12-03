@@ -5,6 +5,9 @@ interface SabiSecrets {
   WHATSAPP_APP_SECRET: string;
   WHATSAPP_VERIFY_TOKEN: string;
   COINGECKO_API_KEY: string;
+  HELIUS_API_KEY: string;
+  /** Locks /admin routes (agent-generated, stored only in Cloudflare). Routes 404 when unset. */
+  ADMIN_TOKEN: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

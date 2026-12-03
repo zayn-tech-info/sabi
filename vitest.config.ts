@@ -17,6 +17,8 @@ export default defineConfig(async () => {
             WHATSAPP_APP_SECRET: "test-app-secret",
             WHATSAPP_VERIFY_TOKEN: "test-verify-token",
             COINGECKO_API_KEY: "test-cg-key",
+            HELIUS_API_KEY: "test-helius-key",
+            ADMIN_TOKEN: "test-admin-token-for-unit-tests-only",
           },
         },
       }),

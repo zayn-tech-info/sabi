@@ -1,0 +1,11 @@
+{
+  "jsonrpc": "2.0",
+  "result": {
+    "context": {
+      "apiVersion": "4.4.2",
+      "slot": 477064030
+    },
+    "value": null
+  },
+  "id": 1
+}
