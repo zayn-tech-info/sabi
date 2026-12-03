@@ -1,0 +1,40 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "1720150345717963",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "2340000000000",
+              "phone_number_id": "1411734262015695"
+            },
+            "contacts": [
+              {
+                "profile": {
+                  "name": "Tunde"
+                },
+                "wa_id": "2348000000001"
+              }
+            ],
+            "messages": [
+              {
+                "from": "2348000000001",
+                "id": "wamid.IMG001",
+                "timestamp": "1764750004",
+                "type": "image",
+                "image": {
+                  "mime_type": "image/jpeg",
+                  "id": "900000000000002"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

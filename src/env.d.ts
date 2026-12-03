@@ -1,0 +1,15 @@
+// Secrets set in Cloudflare (dashboard or `wrangler secret put`). `wrangler types` can't see them,
+// so we declare them here. Never put their values in code or wrangler.jsonc.
+interface SabiSecrets {
+  WHATSAPP_TOKEN: string;
+  WHATSAPP_APP_SECRET: string;
+  WHATSAPP_VERIFY_TOKEN: string;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+interface Env extends SabiSecrets {}
+
+declare namespace Cloudflare {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Env extends SabiSecrets {}
+}

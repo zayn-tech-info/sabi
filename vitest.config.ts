@@ -9,7 +9,15 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        miniflare: {
+          bindings: {
+            TEST_MIGRATIONS: migrations,
+            // Fake secrets for tests only (real ones live in Cloudflare).
+            WHATSAPP_TOKEN: "test-token",
+            WHATSAPP_APP_SECRET: "test-app-secret",
+            WHATSAPP_VERIFY_TOKEN: "test-verify-token",
+          },
+        },
       }),
     ],
     test: { setupFiles: ["./test/apply-migrations.ts"] },

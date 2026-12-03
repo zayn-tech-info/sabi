@@ -39,5 +39,5 @@ keywords = ["whatsapp_token", "whatsapp_app_secret", "coingecko_api_key", "anthr
 [allowlist]
 description = "Generated or third-party files"
 paths = ['''node_modules/''', '''package-lock\.json''', '''worker-configuration\.d\.ts''']
-# "proxy-injected" is the placeholder used when the cloud proxy supplies the real key (see CLAUDE.md).
-regexes = ['''^proxy-injected$''']
+# Allowed: placeholders "proxy-injected" and "test-...", and env.NAME references (not values); "proxy-injected" is used when the cloud proxy supplies the real key (see CLAUDE.md).
+regexes = ['''^proxy-injected$''', '''^test-[a-z-]+$''', '''^(c\.|process\.)?env\.[A-Z0-9_]+$''']
