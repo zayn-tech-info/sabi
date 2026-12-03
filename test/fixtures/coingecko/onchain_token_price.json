@@ -1,0 +1,23 @@
+{
+  "data": {
+    "id": "e5df18d2-ec57-48ee-b60f-4c47e293e4a5",
+    "type": "simple_token_price",
+    "attributes": {
+      "token_prices": {
+        "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": "0.00000206114768347145690374318952896310286273466277292641852534117395",
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "1.0000749859912208015066678621629358026836552",
+        "So11111111111111111111111111111111111111112": "67.453131494342072208190802808"
+      },
+      "market_cap_usd": {
+        "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": "181369172.99419725",
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "68540902680.93533",
+        "So11111111111111111111111111111111111111112": "935828313.533335"
+      },
+      "h24_price_change_percentage": {
+        "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": "-4.639652476925437",
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "0.00514038506",
+        "So11111111111111111111111111111111111111112": "-6.512809877424575"
+      }
+    }
+  }
+}

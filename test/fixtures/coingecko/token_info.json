@@ -1,0 +1,54 @@
+{
+  "data": {
+    "id": "solana_DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+    "type": "token",
+    "attributes": {
+      "address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "name": "Bonk",
+      "symbol": "Bonk",
+      "decimals": 5,
+      "image_url": "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587",
+      "image": {
+        "thumb": "https://coin-images.coingecko.com/coins/images/28600/thumb/bonk.jpg?1696527587",
+        "small": "https://coin-images.coingecko.com/coins/images/28600/small/bonk.jpg?1696527587",
+        "large": "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587"
+      },
+      "banner_image_url": "https://assets.geckoterminal.com/mtbrza38irdzqv8grql1hhm2zy3f",
+      "coingecko_coin_id": "bonk",
+      "websites": ["https://www.bonkcoin.com"],
+      "discord_url": "https://discord.gg/ubqvDDFUhf",
+      "farcaster_url": null,
+      "zora_url": null,
+      "telegram_handle": null,
+      "twitter_handle": "bonk_inu",
+      "description": "Bonk is a dog-themed memecoin on the Solana blockchain, launched on Christmas Day 2022 to revitalize the Solana communit",
+      "gt_score": 62.367142857142866,
+      "gt_score_details": {
+        "pool": 62.857,
+        "transaction": 100,
+        "creation": 100,
+        "info": 100,
+        "holders": 75
+      },
+      "gt_verified": true,
+      "categories": ["Bonk Flippers", "Charms Character"],
+      "gt_category_ids": ["bonk-flippers", "charms-character"],
+      "holders": {
+        "count": 1021279,
+        "distribution_percentage": {
+          "top_10": "40.5678",
+          "11_20": "9.8109",
+          "21_40": "11.7017",
+          "rest": "37.9196"
+        },
+        "last_updated": "2026-12-03T17:12:08Z"
+      },
+      "mint_authority": "no",
+      "freeze_authority": "no",
+      "is_honeypot": "unknown",
+      "is_nsfw": false,
+      "developer_address": "ERo5RiMfU5GcuWwmikUr6ZpcCGy79nmMrpmTak6DmDQG",
+      "developer_holding_percentage": "0.0"
+    }
+  }
+}

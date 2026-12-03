@@ -1,0 +1,117 @@
+{
+  "coins": [
+    {
+      "id": "bonk",
+      "name": "Bonk",
+      "api_symbol": "bonk",
+      "symbol": "BONK",
+      "market_cap_rank": 160,
+      "thumb": "https://coin-images.coingecko.com/coins/images/28600/thumb/bonk.jpg",
+      "large": "https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg"
+    },
+    {
+      "id": "dogebonk",
+      "name": "DogeBonk",
+      "api_symbol": "dogebonk",
+      "symbol": "DOBO",
+      "market_cap_rank": 2190,
+      "thumb": "https://coin-images.coingecko.com/coins/images/19153/thumb/dobo.png",
+      "large": "https://coin-images.coingecko.com/coins/images/19153/large/dobo.png"
+    },
+    {
+      "id": "bonkearn",
+      "name": "BonkEarn",
+      "api_symbol": "bonkearn",
+      "symbol": "BERN",
+      "market_cap_rank": 3014,
+      "thumb": "https://coin-images.coingecko.com/coins/images/32946/thumb/bonkearn.jpeg",
+      "large": "https://coin-images.coingecko.com/coins/images/32946/large/bonkearn.jpeg"
+    },
+    {
+      "id": "babybonk-3",
+      "name": "BabyBonk",
+      "api_symbol": "babybonk-3",
+      "symbol": "BABYBONK",
+      "market_cap_rank": 3348,
+      "thumb": "https://coin-images.coingecko.com/coins/images/69148/thumb/babybonklogonew_%281%29_%281%29.png",
+      "large": "https://coin-images.coingecko.com/coins/images/69148/large/babybonklogonew_%281%29_%281%29.png"
+    },
+    {
+      "id": "bitci-bonk",
+      "name": "Bitci Bonk",
+      "api_symbol": "bitci-bonk",
+      "symbol": "BBK",
+      "market_cap_rank": 3933,
+      "thumb": "https://coin-images.coingecko.com/coins/images/50576/thumb/token_icon_200_200.png",
+      "large": "https://coin-images.coingecko.com/coins/images/50576/large/token_icon_200_200.png"
+    },
+    {
+      "id": "bag-on-bonk",
+      "name": "Bag on Bonk",
+      "api_symbol": "bag-on-bonk",
+      "symbol": "BAG",
+      "market_cap_rank": 4600,
+      "thumb": "https://coin-images.coingecko.com/coins/images/68685/thumb/168673f4-9b40-4deb-96b3-f72de84a90d6.png",
+      "large": "https://coin-images.coingecko.com/coins/images/68685/large/168673f4-9b40-4deb-96b3-f72de84a90d6.png"
+    },
+    {
+      "id": "let-s-bonk-ai",
+      "name": "Let's Bonk AI",
+      "api_symbol": "let-s-bonk-ai",
+      "symbol": "BONKAI",
+      "market_cap_rank": 4929,
+      "thumb": "https://coin-images.coingecko.com/coins/images/55579/thumb/photo_2025-04-27_21-35-59-removebg-preview.png",
+      "large": "https://coin-images.coingecko.com/coins/images/55579/large/photo_2025-04-27_21-35-59-removebg-preview.png"
+    },
+    {
+      "id": "lets-bonk",
+      "name": "Let's BONK",
+      "api_symbol": "lets-bonk",
+      "symbol": "LETSBONK",
+      "market_cap_rank": 4958,
+      "thumb": "https://coin-images.coingecko.com/coins/images/55364/thumb/bonk.jpg",
+      "large": "https://coin-images.coingecko.com/coins/images/55364/large/bonk.jpg"
+    }
+  ],
+  "rwas": [],
+  "exchanges": [],
+  "icos": [],
+  "categories": [
+    {
+      "id": "letsbonk-fun-ecosystem",
+      "name": "BONK.fun Ecosystem"
+    }
+  ],
+  "nfts": [
+    {
+      "id": "bonk-puppets",
+      "name": "Bonk Puppets",
+      "symbol": "BPW",
+      "thumb": "https://coin-images.coingecko.com/nft_contracts/images/25940/thumb/bonk-puppets.jpg"
+    },
+    {
+      "id": "bonkznft",
+      "name": "Bonkz",
+      "symbol": "BONKZ",
+      "thumb": "https://coin-images.coingecko.com/nft_contracts/images/3221/thumb/bonkz2.jpeg"
+    },
+    {
+      "id": "bonkler",
+      "name": "Bonkler",
+      "symbol": "BNKLR",
+      "thumb": "https://coin-images.coingecko.com/nft_contracts/images/3209/thumb/bonkler.jpg"
+    },
+    {
+      "id": "bonkz",
+      "name": "BONKz (Unrevealed)",
+      "symbol": "BONKZ",
+      "thumb": "https://coin-images.coingecko.com/nft_contracts/images/2572/thumb/bonkz.png"
+    },
+    {
+      "id": "bonkers-bears",
+      "name": "Bonkers Bears",
+      "symbol": "BBEARS",
+      "thumb": "https://coin-images.coingecko.com/nft_contracts/images/1455/thumb/bonkers-bears.png"
+    }
+  ]
+}

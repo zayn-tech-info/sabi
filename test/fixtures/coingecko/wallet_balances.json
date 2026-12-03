@@ -1,0 +1,141 @@
+{
+  "data": {
+    "id": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+    "type": "wallet_balance",
+    "attributes": {
+      "wallet_address": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+      "total_value_usd": "1710228159.69423",
+      "total_holdings": 3145,
+      "networks": [
+        {
+          "network": "solana",
+          "value_usd": "1710228159.69423",
+          "holdings": 3145,
+          "last_updated_at": "2026-12-03T17:23:11Z"
+        }
+      ],
+      "balances": [
+        {
+          "network": "solana",
+          "address": "11111111111111111111111111111111",
+          "token_type": "native",
+          "name": "Solana",
+          "symbol": "SOL",
+          "decimals": 9,
+          "coingecko_coin_id": "solana",
+          "balance_raw": "9300003432457004",
+          "balance": "9300003.432457004",
+          "price_usd": "68.6878018211",
+          "value_usd": "638796792.704157",
+          "h24_price_change_percentage": "-6.51280987742457",
+          "total_reserve_in_usd": "16086191000.0"
+        },
+        {
+          "network": "solana",
+          "address": "USD1ttGY1N17NEEHLmELoaybftRBUSErhqYiQzvEmuB",
+          "token_type": "spl",
+          "name": "World Liberty Financial USD",
+          "symbol": "USD1",
+          "decimals": 6,
+          "coingecko_coin_id": "usd1-wlfi",
+          "balance_raw": "500000000000000",
+          "balance": "500000000.0",
+          "price_usd": "1.0014594752",
+          "value_usd": "500729737.6",
+          "h24_price_change_percentage": "0.4922750854",
+          "total_reserve_in_usd": "23287004.0"
+        },
+        {
+          "network": "solana",
+          "address": "BNso1VUJnh4zcfpZa6986Ea66P6TCp59hvtNJ8b1X85",
+          "token_type": "spl",
+          "name": "Binance Staked SOL",
+          "symbol": "BNSOL",
+          "decimals": 9,
+          "coingecko_coin_id": "binance-staked-sol",
+          "balance_raw": "3800000000000000",
+          "balance": "3800000.0",
+          "price_usd": "78.2910862563",
+          "value_usd": "297506127.77394",
+          "h24_price_change_percentage": "-5.19354009135423",
+          "total_reserve_in_usd": "170405.44"
+        },
+        {
+          "network": "solana",
+          "address": "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+          "token_type": "spl",
+          "name": "OFFICIAL TRUMP",
+          "symbol": "TRUMP",
+          "decimals": 6,
+          "coingecko_coin_id": "official-trump",
+          "balance_raw": "57000000000000",
+          "balance": "57000000.0",
+          "price_usd": "0.8362844204",
+          "value_usd": "47668211.9628",
+          "h24_price_change_percentage": "7.4721895675",
+          "total_reserve_in_usd": "4480300.0"
+        },
+        {
+          "network": "solana",
+          "address": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+          "token_type": "spl",
+          "name": "Pump",
+          "symbol": "PUMP",
+          "decimals": 6,
+          "coingecko_coin_id": "pump-fun",
+          "balance_raw": "13000000000000001",
+          "balance": "13000000000.000001",
+          "price_usd": "0.002622679029",
+          "value_usd": "34094827.377",
+          "h24_price_change_percentage": "-8.98261349358251",
+          "total_reserve_in_usd": "14822737.0"
+        },
+        {
+          "network": "solana",
+          "address": "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+          "token_type": "spl",
+          "name": "Render Token",
+          "symbol": "RENDER",
+          "decimals": 8,
+          "coingecko_coin_id": "render-token",
+          "balance_raw": "2644067986800000",
+          "balance": "26440679.868",
+          "price_usd": "1.2512485371",
+          "value_usd": "33083862.0047644",
+          "h24_price_change_percentage": "-2.73900148053061",
+          "total_reserve_in_usd": "397342.72"
+        },
+        {
+          "network": "solana",
+          "address": "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+          "token_type": "spl",
+          "name": "Pudgy Penguins",
+          "symbol": "PENGU",
+          "decimals": 6,
+          "coingecko_coin_id": "pudgy-penguins",
+          "balance_raw": "5700000000000000",
+          "balance": "5700000000.0",
+          "price_usd": "0.004151477548",
+          "value_usd": "23663422.0236",
+          "h24_price_change_percentage": "-7.84723669310357",
+          "total_reserve_in_usd": "2630940.2"
+        },
+        {
+          "network": "solana",
+          "address": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+          "token_type": "spl",
+          "name": "Raydium",
+          "symbol": "RAY",
+          "decimals": 6,
+          "coingecko_coin_id": "raydium",
+          "balance_raw": "16000000000000",
+          "balance": "16000000.0",
+          "price_usd": "1.2992379037",
+          "value_usd": "20787806.4592",
+          "h24_price_change_percentage": "-4.52121798627584",
+          "total_reserve_in_usd": "7274842.5"
+        }
+      ]
+    }
+  }
+}
