@@ -62,6 +62,15 @@ export interface MintAuthorities {
   };
 }
 
+/**
+ * What an address is on Solana: a normal wallet (owned by the System Program), a token mint, a
+ * token account (holds one token for a wallet), "empty" (no account yet: a new wallet that never
+ * got SOL, or a typo-free but unused address), or something else (a program, a pool…).
+ */
+export type AccountKind = "wallet" | "token_mint" | "token_account" | "empty" | "other";
+
+export const SYSTEM_PROGRAM = "11111111111111111111111111111111";
+
 export type ConfirmationStatus = "processed" | "confirmed" | "finalized" | "failed" | "timeout";
 
 export interface Confirmation {
@@ -183,6 +192,21 @@ export class HeliusClient {
       sol: toSol(Number(native?.lamports ?? 0)),
       tokens,
     };
+  }
+
+  /** Tells a wallet address from a token address (and others) before saving or checking it. */
+  async getAccountKind(addr: string): Promise<AccountKind> {
+    const res = await this.rpc<{ value: ParsedAccount | null }>("getAccountInfo", [
+      address(addr),
+      { encoding: "jsonParsed", commitment: "confirmed" },
+    ]);
+    const acc = res.value;
+    if (!acc) return "empty";
+    if (acc.owner === SYSTEM_PROGRAM) return "wallet";
+    const parsed = typeof acc.data === "object" && !Array.isArray(acc.data) ? acc.data : null;
+    if (parsed?.parsed?.type === "mint") return "token_mint";
+    if (parsed?.parsed?.type === "account") return "token_account";
+    return "other";
   }
 
   /** Reads the token mint itself: mint/freeze authority and risky Token-2022 extensions. */

@@ -505,21 +505,37 @@ export class CoinGeckoClient {
     return { data: (body.data ?? []).map(toPool), source };
   }
 
-  /** Every token a Solana wallet holds, with USD value (largest first, up to 100). */
+  /**
+   * Every token a Solana wallet holds, with USD value (largest first, up to 100).
+   * `minReserveUsd` leaves out tokens whose pools hold less than that (spam and dead tokens); the
+   * total and the holding count then leave them out too.
+   */
   async getWalletBalances(
     wallet: string,
-  ): Promise<Sourced<{ totalValueUsd: number | null; holdings: WalletHolding[] }>> {
+    opts: { minReserveUsd?: number } = {},
+  ): Promise<
+    Sourced<{
+      totalValueUsd: number | null;
+      totalHoldings: number | null;
+      holdings: WalletHolding[];
+    }>
+  > {
     const endpoint = "/onchain/wallets/{address}/balances";
     const { body, source } = await this.get<JsonApi<WalletBalancesAttrs>>(
       endpoint,
       `/onchain/wallets/${checkMint(wallet, endpoint)}/balances`,
-      { networks: NETWORK, per_page: 100 },
+      {
+        networks: NETWORK,
+        per_page: 100,
+        ...(opts.minReserveUsd ? { reserve_in_usd_min: opts.minReserveUsd } : {}),
+      },
       TTL.wallet,
     );
     const a = body.data?.attributes;
     return {
       data: {
         totalValueUsd: num(a?.total_value_usd),
+        totalHoldings: num(a?.total_holdings),
         holdings: (a?.balances ?? [])
           .filter((b) => b.network === NETWORK)
           .map((b) => {
@@ -531,7 +547,8 @@ export class CoinGeckoClient {
               symbol: b.symbol ?? "",
               decimals: num(b.decimals),
               coingeckoCoinId: b.coingecko_coin_id ?? null,
-              balance: num(b.balance),
+              // `balance` is null when the token can't be resolved; balance_raw is always there.
+              balance: num(b.balance) ?? rawToAmount(b.balance_raw, b.decimals),
               priceUsd: num(b.price_usd),
               valueUsd: num(b.value_usd),
               change24hPct: num(b.h24_price_change_percentage),
@@ -722,6 +739,12 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function rawToAmount(raw: unknown, decimals: unknown): number | null {
+  const r = num(raw);
+  const d = num(decimals);
+  return r === null || d === null ? null : r / 10 ** d;
+}
+
 function yesNo(v: unknown): boolean | null {
   if (v === true || v === "yes") return true;
   if (v === false || v === "no") return false;
@@ -871,6 +894,7 @@ interface SearchCoinRaw {
 }
 interface WalletBalancesAttrs {
   total_value_usd?: NumLike;
+  total_holdings?: NumLike;
   balances?: {
     network: string;
     address: string;
@@ -880,6 +904,7 @@ interface WalletBalancesAttrs {
     decimals?: NumLike;
     coingecko_coin_id?: string | null;
     balance?: NumLike;
+    balance_raw?: NumLike;
     price_usd?: NumLike;
     value_usd?: NumLike;
     h24_price_change_percentage?: NumLike;

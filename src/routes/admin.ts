@@ -6,7 +6,7 @@ import { runBrain } from "../brain/agent";
 import { claudeFromEnv } from "../brain/claude";
 import { judgeReply } from "../brain/judge";
 import { detectLanguage } from "../brain/language";
-import { asLanguage, userTexts } from "../brain/respond";
+import { asLanguage, classifyAddresses, userTexts } from "../brain/respond";
 import { coinGeckoFromEnv } from "../clients/coingecko";
 import { HeliusError, heliusFromEnv } from "../clients/helius";
 import { SECRET_WARNING } from "../queue/consumer";
@@ -145,13 +145,18 @@ interface BrainRequest {
   history?: unknown;
   language?: unknown;
   walletLinked?: unknown;
+  /** The user's linked wallet address (optional). */
+  wallet?: unknown;
+  /** Pretend this is the user's first message (welcome). */
+  firstContact?: unknown;
   /** Optional rubric: a Claude Haiku judge grades the reply against it. */
   rubric?: unknown;
 }
 
 /**
  * POST /admin/brain — one brain turn, for the eval (scripts/eval-brain.ts). Same path as a
- * WhatsApp text (seed-phrase check, then Claude with tools), without a database user.
+ * WhatsApp text (seed-phrase check, then Claude with tools), without a database user. Nothing is
+ * saved: save_wallet only records that it was asked to save.
  */
 admin.post("/brain", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as BrainRequest;
@@ -169,18 +174,32 @@ admin.post("/brain", async (c) => {
     return c.json({ reply: SECRET_WARNING, outcome: "secret_warning", toolCalls: [], ms: 0 });
   }
 
+  const wallet =
+    typeof body.wallet === "string" && isValidSolanaAddress(body.wallet) ? body.wallet : null;
   const claude = claudeFromEnv(c.env);
-  const language = await detectLanguage(claude, text, userTexts(history));
+  const helius = heliusFromEnv(c.env, undefined, { timeoutMs: 4_000, maxRetries: 0 });
+  const [language, addresses] = await Promise.all([
+    detectLanguage(claude, text, userTexts(history)),
+    classifyAddresses(helius, text),
+  ]);
   const res = await runBrain(
     {
       text,
       history,
       language: asLanguage(body.language),
       messageLanguage: language,
-      walletLinked: body.walletLinked === true,
+      walletLinked: body.walletLinked === true || !!wallet,
+      linkedWallet: wallet,
+      addresses,
+      firstContact: body.firstContact === true,
       now: Date.now(),
     },
-    { claude, cg: coinGeckoFromEnv(c.env) },
+    {
+      claude,
+      cg: coinGeckoFromEnv(c.env),
+      helius,
+      saveWallet: async () => "saved",
+    },
   );
   const ms = Date.now() - started;
   const judge =

@@ -8,18 +8,26 @@ import {
   type SearchCoin,
   type Source,
 } from "../clients/coingecko";
+import { HeliusError, type AccountKind, type HeliusClient } from "../clients/helius";
 import {
   formatNaira,
   formatNairaCompact,
   formatPercent,
   formatUsd,
   formatUsdCompact,
+  shortAddress,
 } from "../lib/format";
 import { log } from "../lib/logger";
 import { isValidSolanaAddress } from "../lib/solana";
+import { fetchPortfolio } from "../tools/portfolio";
 
 export interface ToolContext {
   cg: CoinGeckoClient;
+  helius?: HeliusClient | null;
+  /** The user's linked wallet (updated when save_wallet runs in the same turn). */
+  linkedWallet?: string | null;
+  /** Saves a pasted wallet as unverified. Absent where nothing may be saved. */
+  saveWallet?: (address: string) => Promise<"saved" | "already_saved">;
 }
 
 export interface ToolResult {
@@ -86,10 +94,27 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
       properties: {
         wallet: {
           type: ["string", "null"],
-          description: "Solana wallet address, or null for the user's linked wallet.",
+          description:
+            "A Solana wallet address the user gave, or null for the user's linked wallet.",
         },
       },
       required: ["wallet"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "save_wallet",
+    description:
+      "Links a Solana wallet address the user pasted to their Sabi account (read-only: Sabi can see balances but never move money). Only call after the user has confirmed in this chat that the address is their own wallet.",
+    input_schema: {
+      type: "object",
+      properties: {
+        address: {
+          type: "string",
+          description: "The wallet address exactly as the user pasted it.",
+        },
+      },
+      required: ["address"],
       additionalProperties: false,
     },
   },
@@ -123,7 +148,6 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
 
 const COMING_SOON: Record<string, string> = {
   check_token_safety: "The full scam check is still being built (coming soon).",
-  get_wallet_portfolio: "Wallet value in naira is still being built (coming soon).",
   prepare_swap: "Safe swaps are still being built (coming soon).",
   create_connect_link: "Connecting a wallet is still being built (coming soon).",
 };
@@ -139,6 +163,10 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
         return await getPrice(ctx, str(args.query));
       case "resolve_token":
         return await resolveToken(ctx, str(args.query));
+      case "get_wallet_portfolio":
+        return await walletPortfolio(ctx, args.wallet);
+      case "save_wallet":
+        return await saveWallet(ctx, str(args.address));
       default:
         if (name in COMING_SOON) {
           return { ok: false, error: "coming_soon", message: COMING_SOON[name], sources: [] };
@@ -148,7 +176,7 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
   } catch (err) {
     log.warn("tool_failed", {
       tool: name,
-      status: err instanceof CoinGeckoError ? err.status : undefined,
+      status: err instanceof CoinGeckoError || err instanceof HeliusError ? err.status : undefined,
     });
     const message =
       err instanceof CoinGeckoError && err.status === 400
@@ -280,6 +308,75 @@ async function resolveToken({ cg }: ToolContext, query: string): Promise<ToolRes
       })),
     },
     sources: [found.source, rate.source],
+  };
+}
+
+async function walletPortfolio(ctx: ToolContext, wallet: unknown): Promise<ToolResult> {
+  const given = typeof wallet === "string" ? wallet.trim() : "";
+  const address = given || ctx.linkedWallet || "";
+  if (!address) {
+    return {
+      ok: false,
+      error: "no_wallet",
+      message: "The user has not linked a wallet. Ask them to paste their Solana wallet address.",
+      sources: [],
+    };
+  }
+  if (!isValidSolanaAddress(address)) {
+    return { ok: false, error: "bad_input", message: "Not a Solana address.", sources: [] };
+  }
+  const { summary, sources } = await fetchPortfolio(address, ctx);
+  return {
+    ok: true,
+    data: {
+      ...summary,
+      ...(summary.isEmpty
+        ? { message: "This wallet holds no tokens with a price: it is empty for now." }
+        : {}),
+    },
+    sources,
+  };
+}
+
+const NOT_A_WALLET: Partial<Record<AccountKind, string>> = {
+  token_mint:
+    "This is a token (coin) address, not a wallet. Offer to check its price or whether it looks like a scam.",
+  token_account: "This is a token account inside a wallet, not the wallet address itself.",
+  other: "This address is not a personal wallet (it belongs to a program or pool).",
+};
+
+async function saveWallet(ctx: ToolContext, address: string): Promise<ToolResult> {
+  if (!isValidSolanaAddress(address)) {
+    return {
+      ok: false,
+      error: "bad_input",
+      message: "Not a valid Solana address. Ask the user to copy it again from Phantom.",
+      sources: [],
+    };
+  }
+  // A failed check doesn't block saving: the address is valid, the lookup is only a guard.
+  const kind = ctx.helius ? await ctx.helius.getAccountKind(address).catch(() => null) : null;
+  const notWallet = kind ? NOT_A_WALLET[kind] : undefined;
+  if (notWallet) return { ok: false, error: "not_a_wallet", message: notWallet, sources: [] };
+  if (!ctx.saveWallet) {
+    return {
+      ok: false,
+      error: "unavailable",
+      message: "Saving is not available here.",
+      sources: [],
+    };
+  }
+  const result = await ctx.saveWallet(address);
+  ctx.linkedWallet = address;
+  return {
+    ok: true,
+    data: {
+      wallet: shortAddress(address),
+      status: result,
+      readOnly:
+        "Linked by address: Sabi can read balances but can never move money. Swaps will still be approved in Phantom.",
+    },
+    sources: [],
   };
 }
 
