@@ -1,14 +1,41 @@
-// Cloudflare Worker config. D1, Queue and static assets bindings are added in ISSUE-02.
+// Cloudflare Worker config.
 // Secrets (API keys) are NEVER put here. They go in .dev.vars (local) or `wrangler secret put` (production).
+// IDs below (account, database) are not secret: they are useless without the API token.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sabi",
   "main": "src/index.ts",
+  "account_id": "48819b76dccc8974743e678542c39c72",
   "compatibility_date": "2026-11-25",
+  "workers_dev": true,
   "observability": { "enabled": true },
+
+  // Pages in web/ (landing page, later the approve page and web chat) are bundled into the Worker as text
+  // and served by routes in src/. We don't use Cloudflare's separate static-asset upload: it can't run
+  // from the cloud dev environment (its upload key gets replaced by the API token there).
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+
+  // D1 = Sabi's SQLite database. Tables are created by the files in migrations/.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sabi",
+      "database_id": "37121b5e-f63f-47fe-b930-dc79acb542a2",
+      "migrations_dir": "migrations",
+    },
+  ],
+
+  // The queue lets the WhatsApp webhook answer Meta in milliseconds while slow work runs afterwards.
+  "queues": {
+    "producers": [{ "binding": "INBOUND_QUEUE", "queue": "sabi-inbound" }],
+    "consumers": [
+      { "queue": "sabi-inbound", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 3 },
+    ],
+  },
+
   // Non-secret settings (see SABI_PLAN.md Section 6).
   "vars": {
-    "PUBLIC_BASE_URL": "",
+    "PUBLIC_BASE_URL": "https://sabi.gift-card-balance-checker.workers.dev",
     "SOLANA_CLUSTER": "mainnet-beta",
     "DEFAULT_LANGUAGE": "pcm",
     "VOICE_REPLIES": "true",
