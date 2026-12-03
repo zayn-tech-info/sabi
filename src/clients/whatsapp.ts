@@ -1,0 +1,181 @@
+// WhatsApp Cloud API client (Meta Graph API). Docs: https://developers.facebook.com/docs/whatsapp/cloud-api
+// Never log the token or phone numbers. Errors carry only status, Meta's error code and a short message.
+
+export interface WhatsAppConfig {
+  token: string;
+  phoneNumberId: string;
+  graphVersion: string;
+  /** Request timeout in ms (default 10s). */
+  timeoutMs?: number;
+}
+
+export class WhatsAppError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: number,
+  ) {
+    super(message);
+    this.name = "WhatsAppError";
+  }
+
+  /** True when trying again later might work (rate limits, Meta outages, timeouts). */
+  get retryable(): boolean {
+    return this.status === 0 || this.status === 429 || this.status >= 500;
+  }
+}
+
+export function whatsAppConfigFromEnv(env: Env): WhatsAppConfig {
+  return {
+    token: env.WHATSAPP_TOKEN,
+    phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
+    graphVersion: env.WHATSAPP_GRAPH_VERSION,
+  };
+}
+
+export class WhatsAppClient {
+  constructor(private readonly cfg: WhatsAppConfig) {}
+
+  private get base(): string {
+    return `https://graph.facebook.com/${this.cfg.graphVersion}`;
+  }
+
+  /** Sends a plain text message. Returns the new WhatsApp message id. */
+  async sendText(to: string, body: string, replyToMessageId?: string): Promise<string> {
+    const res = await this.postMessage({
+      to,
+      type: "text",
+      text: { body, preview_url: false },
+      ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
+    });
+    return res.messages?.[0]?.id ?? "";
+  }
+
+  /** Marks an incoming message as read (blue ticks) and shows "typing…" while Sabi works. */
+  async markRead(messageId: string, showTyping = true): Promise<void> {
+    await this.graph(`/${this.cfg.phoneNumberId}/messages`, {
+      method: "POST",
+      json: {
+        messaging_product: "whatsapp",
+        status: "read",
+        message_id: messageId,
+        ...(showTyping ? { typing_indicator: { type: "text" } } : {}),
+      },
+    });
+  }
+
+  /** Uploads audio (e.g. a voice note from Speko) and returns its media id. */
+  async uploadMedia(
+    data: ArrayBuffer | Uint8Array,
+    mimeType: string,
+    filename = "audio",
+  ): Promise<string> {
+    const form = new FormData();
+    form.append("messaging_product", "whatsapp");
+    form.append("type", mimeType);
+    form.append("file", new Blob([data], { type: mimeType }), filename);
+    const res = await this.graph<{ id?: string }>(`/${this.cfg.phoneNumberId}/media`, {
+      method: "POST",
+      body: form,
+    });
+    if (!res.id) throw new WhatsAppError("Upload returned no media id", 502);
+    return res.id;
+  }
+
+  /** Sends an uploaded audio file. ogg/opus audio shows up as a voice note. */
+  async sendAudio(to: string, mediaId: string): Promise<string> {
+    const res = await this.postMessage({ to, type: "audio", audio: { id: mediaId } });
+    return res.messages?.[0]?.id ?? "";
+  }
+
+  /** Downloads incoming media (e.g. a voice note). Two steps: get a short-lived URL, then fetch it. */
+  async downloadMedia(mediaId: string): Promise<{ data: ArrayBuffer; mimeType: string }> {
+    const meta = await this.graph<{ url?: string; mime_type?: string }>(`/${mediaId}`, {
+      method: "GET",
+    });
+    if (!meta.url) throw new WhatsAppError("Media has no download URL", 404);
+    const res = await this.fetchWithTimeout(meta.url, {
+      headers: { Authorization: `Bearer ${this.cfg.token}` },
+    });
+    if (!res.ok) throw new WhatsAppError(`Media download failed`, res.status);
+    return {
+      data: await res.arrayBuffer(),
+      mimeType: meta.mime_type ?? "application/octet-stream",
+    };
+  }
+
+  /**
+   * Sends a pre-approved template (needed to message someone outside the 24-hour window,
+   * e.g. price alerts). `params` fill {{1}}, {{2}}, … in the template body.
+   */
+  async sendTemplate(
+    to: string,
+    name: string,
+    languageCode: string,
+    params: string[] = [],
+  ): Promise<string> {
+    const res = await this.postMessage({
+      to,
+      type: "template",
+      template: {
+        name,
+        language: { code: languageCode },
+        ...(params.length
+          ? {
+              components: [
+                { type: "body", parameters: params.map((text) => ({ type: "text", text })) },
+              ],
+            }
+          : {}),
+      },
+    });
+    return res.messages?.[0]?.id ?? "";
+  }
+
+  private postMessage(payload: Record<string, unknown>) {
+    return this.graph<{ messages?: { id: string }[] }>(`/${this.cfg.phoneNumberId}/messages`, {
+      method: "POST",
+      json: { messaging_product: "whatsapp", recipient_type: "individual", ...payload },
+    });
+  }
+
+  private async graph<T = unknown>(
+    path: string,
+    opts: { method: "GET" | "POST"; json?: unknown; body?: FormData },
+  ): Promise<T> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.cfg.token}` };
+    let body: BodyInit | undefined = opts.body;
+    if (opts.json !== undefined) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(opts.json);
+    }
+    const res = await this.fetchWithTimeout(this.base + path, {
+      method: opts.method,
+      headers,
+      body,
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: { message?: string; code?: number };
+    };
+    if (!res.ok) {
+      throw new WhatsAppError(
+        data.error?.message ?? `Graph API error`,
+        res.status,
+        data.error?.code,
+      );
+    }
+    return data as T;
+  }
+
+  private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 10_000),
+      });
+    } catch (err) {
+      // Network failure or timeout: status 0 marks it as retryable.
+      throw new WhatsAppError(err instanceof Error ? err.name : "Network error", 0);
+    }
+  }
+}

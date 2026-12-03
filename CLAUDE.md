@@ -5,9 +5,12 @@
 - **Issue workflow (plan Section 0):** when starting an issue, comment the BEFORE human actions in
   plain, numbered steps (explain any crypto word in one line). When done, comment the AFTER actions.
   Open one PR per issue, linked to it. Don't move on while acceptance criteria fail.
-- **Secrets:** never ask the human to paste keys in chat; they add them as environment variables in
-  the cloud environment settings and start a new session. Use `npm run secrets:dev` /
-  `npm run secrets:prod` to move them into `.dev.vars` / Worker secrets without printing them.
+- **Secrets:** never ask the human to paste keys in chat. Keys only the Worker uses (e.g.
+  `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET`) go straight into Cloudflare: dashboard → Workers & Pages →
+  sabi → Settings → Variables and Secrets → Type Secret. Check with `wrangler secret list` (names only).
+  Keys the agent must call from this session use `request_credential` (proxy-injected) or env vars
+  (`npm run secrets:dev` / `secrets:prod` move env vars without printing them). Declare Worker secrets
+  in `src/env.d.ts`. Non-secret IDs go in `wrangler.jsonc` vars.
 - **Verify live API docs** before coding against CoinGecko, Jupiter, Helius, Speko, WhatsApp,
   Phantom (plan Section 13). The `coingecko` skill and the `coingecko` / `coingecko-docs` MCP
   servers (`.mcp.json`) help with CoinGecko.
@@ -20,4 +23,6 @@
   Pages in `web/*.html` are imported as text (wrangler `rules`) and served by Hono routes instead.
 - **Live URL:** https://sabi.gift-card-balance-checker.workers.dev (D1 `sabi`, queue `sabi-inbound`).
   New DB changes = a new file in `migrations/`, then `wrangler d1 migrations apply sabi --remote`.
+- **WhatsApp:** Graph API `v27.0` (newest working on 2026-12-03). Webhook `/webhooks/whatsapp`;
+  the `WHATSAPP_VERIFY_TOKEN` value is never posted on GitHub (public repo).
 - **npm quirk:** some installs hit an npm bug (`reading 'edgesOut'`); `--legacy-peer-deps` works.
