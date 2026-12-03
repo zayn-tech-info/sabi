@@ -42,6 +42,9 @@
     "VOICE_REPLIES": "true",
     "PRICE_GUARD_WARN_PCT": "1.5",
     "PRICE_GUARD_BLOCK_PCT": "5",
+    // Spam limit per user: max messages per window (seconds).
+    "RATE_LIMIT_MESSAGES": "20",
+    "RATE_LIMIT_WINDOW_SEC": "300",
     // WhatsApp Cloud API. These IDs are not secret (useless without WHATSAPP_TOKEN).
     // Secrets WHATSAPP_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN are set in Cloudflare, not here.
     "WHATSAPP_PHONE_NUMBER_ID": "1411734262015695",

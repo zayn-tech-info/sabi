@@ -1,4 +1,7 @@
 import { Hono } from "hono";
+import { trackEvent } from "../lib/events";
+import { log } from "../lib/logger";
+import { containsSecret, redactSecrets } from "../lib/secrets";
 import type { InboundJob } from "../queue/types";
 import { parseWebhook, type InboundMessage } from "../whatsapp/parse";
 import { verifySignature } from "../whatsapp/signature";
@@ -28,7 +31,7 @@ whatsapp.post("/", async (c) => {
     c.env.WHATSAPP_APP_SECRET,
   );
   if (!ok) {
-    console.warn(JSON.stringify({ event: "wa_bad_signature" }));
+    log.warn("wa_bad_signature");
     return c.text("Invalid signature", 401);
   }
 
@@ -42,7 +45,10 @@ whatsapp.post("/", async (c) => {
   const now = Date.now();
   let queued = 0;
   let duplicates = 0;
-  for (const msg of parseWebhook(payload)) {
+  for (const parsed of parseWebhook(payload)) {
+    // Never store a seed phrase or private key: hide it before saving or queuing.
+    const secretWarning = parsed.text !== undefined && containsSecret(parsed.text);
+    const msg = secretWarning ? { ...parsed, text: redactSecrets(parsed.text!) } : parsed;
     const userId = await upsertUser(c.env.DB, msg, now);
     const inserted = await saveInbound(c.env.DB, msg, userId, now);
     if (!inserted) {
@@ -50,19 +56,22 @@ whatsapp.post("/", async (c) => {
       continue;
     }
     try {
-      await c.env.INBOUND_QUEUE.send(toJob(msg, userId));
+      await c.env.INBOUND_QUEUE.send(toJob(msg, userId, secretWarning));
       queued++;
+      await trackEvent(c.env.DB, "message_in", {
+        userId,
+        props: { kind: msg.kind, secretWarning },
+      });
     } catch {
       // Couldn't queue it: forget it and ask Meta to resend later, so the message isn't lost.
       await c.env.DB.prepare("DELETE FROM messages WHERE wa_message_id = ?")
         .bind(msg.waMessageId)
         .run();
-      console.error(JSON.stringify({ event: "wa_enqueue_failed" }));
+      log.error("wa_enqueue_failed");
       return c.text("Try again", 500);
     }
   }
-  if (queued || duplicates)
-    console.log(JSON.stringify({ event: "wa_webhook", queued, duplicates }));
+  if (queued || duplicates) log.info("wa_webhook", { queued, duplicates });
   return c.text("OK");
 });
 
@@ -100,9 +109,10 @@ async function saveInbound(
   return res.meta.changes > 0;
 }
 
-function toJob(msg: InboundMessage, userId: string): InboundJob {
+function toJob(msg: InboundMessage, userId: string, secretWarning: boolean): InboundJob {
   return {
     type: "whatsapp_inbound",
+    ...(secretWarning ? { secretWarning: true } : {}),
     userId,
     waId: msg.from,
     waMessageId: msg.waMessageId,

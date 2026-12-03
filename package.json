@@ -23,6 +23,7 @@
     "secrets:prod": "node scripts/sync-secrets.mjs prod"
   },
   "dependencies": {
+    "@scure/bip39": "^2.4.0",
     "hono": "^4.13.23"
   },
   "devDependencies": {

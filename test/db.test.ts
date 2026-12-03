@@ -11,6 +11,7 @@ describe("database schema", () => {
       "alerts",
       "events",
       "messages",
+      "rate_limits",
       "users",
       "wallets",
     ]);

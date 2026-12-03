@@ -1,3 +1,5 @@
+import { generateMnemonic } from "@scure/bip39";
+import { wordlist } from "@scure/bip39/wordlists/english.js";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import { app } from "../src/index";
@@ -136,5 +138,31 @@ describe("POST /webhooks/whatsapp", () => {
     const ok = testEnv();
     expect((await post(payload, ok.e)).status).toBe(200);
     expect(ok.send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("POST /webhooks/whatsapp: seed phrases and private keys", () => {
+  it("never stores or queues a seed phrase; flags the job for a warning", async () => {
+    const { e, send } = testEnv();
+    const id = `wamid.${crypto.randomUUID()}`;
+    const phrase = generateMnemonic(wordlist); // random, made at test time
+    const p = textPayload(id);
+    p.entry[0]!.changes[0]!.value.messages![0]!.text!.body = `my words: ${phrase}`;
+    expect((await post(p, e)).status).toBe(200);
+
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "my words: [hidden by Sabi]", secretWarning: true }),
+    );
+    expect(JSON.stringify(send.mock.calls)).not.toContain(phrase.split(" ").slice(0, 3).join(" "));
+    const msg = await env.DB.prepare("SELECT text FROM messages WHERE wa_message_id = ?")
+      .bind(id)
+      .first<{ text: string }>();
+    expect(msg?.text).toBe("my words: [hidden by Sabi]");
+  });
+
+  it("normal messages have no warning flag", async () => {
+    const { e, send } = testEnv();
+    await post(textPayload(), e);
+    expect((send.mock.calls as unknown[][])[0]![0]).not.toHaveProperty("secretWarning");
   });
 });
