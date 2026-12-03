@@ -1,3 +1,4 @@
+import { respond, type RespondArgs } from "../brain/respond";
 import { WhatsAppClient, WhatsAppError, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { ConfigError, getConfig } from "../lib/config";
 import { trackEvent } from "../lib/events";
@@ -5,8 +6,19 @@ import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
 import type { InboundJob } from "./types";
 
-// ISSUE-03 echo reply. ISSUE-07 replaces this with the Claude brain.
-export const ECHO_REPLY = "Sabi dey here 👋";
+/** Answers a text message (the Claude brain). Tests pass a fake one. */
+export type Answerer = (
+  env: Env,
+  args: RespondArgs,
+) => Promise<{ text: string; outcome?: string; toolCalls?: { name: string }[]; rounds?: number }>;
+
+/** Voice notes are answered from ISSUE-10 (Speko). Until then: ask for text. */
+export const VOICE_SOON_REPLY =
+  "I hear say you send voice note 🎤 Small time I go fit listen am. For now, abeg type your question.";
+
+/** Stickers, images, locations and other things Sabi can't read. */
+export const UNSUPPORTED_REPLY =
+  "I fit only read text messages for now 🙏 Ask me about your wallet, coin prices, or if a coin na scam.";
 
 /** Sent when someone pastes a seed phrase or private key. Sabi never stores it. */
 export const SECRET_WARNING =
@@ -26,6 +38,7 @@ export async function handleQueueBatch(
   batch: MessageBatch<unknown>,
   env: Env,
   client?: WhatsAppClient,
+  answer: Answerer = respond,
 ): Promise<void> {
   let wa: WhatsAppClient;
   try {
@@ -45,7 +58,7 @@ export async function handleQueueBatch(
       continue;
     }
     try {
-      await processInbound(job, env, wa);
+      await processInbound(job, env, wa, answer);
       message.ack();
     } catch (err) {
       const retryable = err instanceof WhatsAppError ? err.retryable : true;
@@ -95,34 +108,60 @@ async function rateDecision(
   return { decision, retryAfterMs: rl.retryAfterMs };
 }
 
-async function processInbound(job: InboundJob, env: Env, client: WhatsAppClient): Promise<void> {
-  const { decision, retryAfterMs } = await rateDecision(job, env);
-  // Over the limit: tell the user once per window ("notice"), then stay quiet ("blocked").
-  if (decision === "blocked") return;
-  if (decision === "notice") {
-    await reply(job, env, client, slowDownReply(retryAfterMs), "rate_limit_notice");
-    return;
-  }
-
-  const text = job.secretWarning ? SECRET_WARNING : ECHO_REPLY;
-  await reply(job, env, client, text, job.secretWarning ? "secret_warning_sent" : "reply_sent");
-}
-
-async function reply(
+async function processInbound(
   job: InboundJob,
   env: Env,
   client: WhatsAppClient,
-  text: string,
-  eventName: string,
+  answer: Answerer,
 ): Promise<void> {
-  // Blue ticks + "typing…" run at the same time as the reply, so they don't slow it down.
-  // Not critical: if marking read fails, the reply still goes out.
+  const { decision, retryAfterMs } = await rateDecision(job, env);
+  // Over the limit: tell the user once per window ("notice"), then stay quiet ("blocked").
+  if (decision === "blocked") return;
+
+  // Blue ticks + "typing…" while Sabi thinks. Not critical: if it fails, the reply still goes out.
   const markRead = client.markRead(job.waMessageId).catch((err: unknown) => {
     log.warn("wa_mark_read_failed", {
       status: err instanceof WhatsAppError ? err.status : undefined,
     });
   });
 
+  if (decision === "notice") {
+    await reply(job, env, client, markRead, slowDownReply(retryAfterMs), "rate_limit_notice");
+    return;
+  }
+  if (job.secretWarning) {
+    await reply(job, env, client, markRead, SECRET_WARNING, "secret_warning_sent");
+    return;
+  }
+  if (job.kind === "audio") {
+    await reply(job, env, client, markRead, VOICE_SOON_REPLY, "voice_not_ready");
+    return;
+  }
+  const text = job.text?.trim();
+  if (!text) {
+    await reply(job, env, client, markRead, UNSUPPORTED_REPLY, "unsupported_message");
+    return;
+  }
+
+  const started = Date.now();
+  const res = await answer(env, { userId: job.userId, text, waMessageId: job.waMessageId });
+  await reply(job, env, client, markRead, res.text, "reply_sent", {
+    outcome: res.outcome,
+    tools: res.toolCalls?.map((t) => t.name),
+    rounds: res.rounds,
+    ms: Date.now() - started,
+  });
+}
+
+async function reply(
+  job: InboundJob,
+  env: Env,
+  client: WhatsAppClient,
+  markRead: Promise<void>,
+  text: string,
+  eventName: string,
+  props?: Record<string, unknown>,
+): Promise<void> {
   const [outId] = await Promise.all([client.sendText(job.waId, text), markRead]);
   await env.DB.prepare(
     `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
@@ -130,5 +169,5 @@ async function reply(
   )
     .bind(crypto.randomUUID(), outId || null, job.userId, text, Date.now())
     .run();
-  await trackEvent(env.DB, eventName, { userId: job.userId });
+  await trackEvent(env.DB, eventName, { userId: job.userId, ...(props ? { props } : {}) });
 }

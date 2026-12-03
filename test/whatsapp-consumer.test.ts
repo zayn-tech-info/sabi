@@ -2,7 +2,13 @@ import { createExecutionContext, createMessageBatch, getQueueResult } from "clou
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WhatsAppClient } from "../src/clients/whatsapp";
-import { ECHO_REPLY, SECRET_WARNING, handleQueueBatch } from "../src/queue/consumer";
+import {
+  SECRET_WARNING,
+  UNSUPPORTED_REPLY,
+  VOICE_SOON_REPLY,
+  handleQueueBatch,
+  type Answerer,
+} from "../src/queue/consumer";
 import type { InboundJob } from "../src/queue/types";
 
 const client = new WhatsAppClient({
@@ -11,6 +17,10 @@ const client = new WhatsAppClient({
   graphVersion: "v27.0",
 });
 const GRAPH = "https://graph.facebook.com/v27.0/111/messages";
+
+/** Stands in for the Claude brain (tested in brain.test.ts). */
+const ECHO_REPLY = "Sabi dey here 👋";
+const brain: Answerer = async () => ({ text: ECHO_REPLY });
 
 async function makeUser(): Promise<string> {
   const id = crypto.randomUUID();
@@ -40,7 +50,7 @@ function graphResponse(status: number, body: unknown) {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("queue consumer (echo reply)", () => {
+describe("queue consumer (reply)", () => {
   it("marks the message read, replies, stores the reply and acks", async () => {
     const calls: { url: string; body: Record<string, unknown>; auth: string | null }[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -61,7 +71,7 @@ describe("queue consumer (echo reply)", () => {
       { id: "q1", timestamp: new Date(), attempts: 1, body: j },
     ]);
     const ctx = createExecutionContext();
-    await handleQueueBatch(batch, env, client);
+    await handleQueueBatch(batch, env, client, brain);
     const result = await getQueueResult(batch, ctx);
 
     expect(result.explicitAcks).toEqual(["q1"]);
@@ -98,7 +108,7 @@ describe("queue consumer (echo reply)", () => {
       { id: "q2", timestamp: new Date(), attempts: 1, body: job(await makeUser()) },
     ]);
     const ctx = createExecutionContext();
-    await handleQueueBatch(batch, env, client);
+    await handleQueueBatch(batch, env, client, brain);
     expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(["q2"]);
   });
 
@@ -113,7 +123,7 @@ describe("queue consumer (echo reply)", () => {
       { id: "q3", timestamp: new Date(), attempts: 1, body: job(await makeUser()) },
     ]);
     const ctx = createExecutionContext();
-    await handleQueueBatch(batch, env, client);
+    await handleQueueBatch(batch, env, client, brain);
     const result = await getQueueResult(batch, ctx);
     expect(result.retryMessages.map((m) => m.msgId)).toEqual(["q3"]);
     expect(result.explicitAcks).toEqual([]);
@@ -130,7 +140,7 @@ describe("queue consumer (echo reply)", () => {
       { id: "q4", timestamp: new Date(), attempts: 1, body: job(await makeUser()) },
     ]);
     const ctx = createExecutionContext();
-    await handleQueueBatch(batch, env, client);
+    await handleQueueBatch(batch, env, client, brain);
     const result = await getQueueResult(batch, ctx);
     expect(result.explicitAcks).toEqual(["q4"]);
     expect(result.retryMessages).toEqual([]);
@@ -142,7 +152,7 @@ describe("queue consumer (echo reply)", () => {
       { id: "q5", timestamp: new Date(), attempts: 1, body: { hello: 1 } },
     ]);
     const ctx = createExecutionContext();
-    await handleQueueBatch(batch, env, client);
+    await handleQueueBatch(batch, env, client, brain);
     expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(["q5"]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -184,7 +194,7 @@ async function run(e: Env, jobs: InboundJob[], attempts = 1) {
     jobs.map((body, i) => ({ id: `m${i}`, timestamp: new Date(), attempts, body })),
   );
   const ctx = createExecutionContext();
-  await handleQueueBatch(batch, e, client);
+  await handleQueueBatch(batch, e, client, brain);
   return getQueueResult(batch, ctx);
 }
 
@@ -260,9 +270,87 @@ describe("queue consumer: safety", () => {
       { id: "t1", timestamp: new Date(), attempts: 1, body: job(await makeUser()) },
     ]);
     const ctx = createExecutionContext();
-    await handleQueueBatch(batch, e);
+    await handleQueueBatch(batch, e, undefined, brain);
     const result = await getQueueResult(batch, ctx);
     expect(result.retryBatch.retry).toBe(true);
     expect(String(error.mock.calls[0]![0])).toContain("WHATSAPP_TOKEN");
+  });
+});
+
+describe("queue consumer: what gets answered how", () => {
+  it("passes text messages to the brain and logs how it answered", async () => {
+    const sent = captureSends();
+    const userId = await makeUser();
+    const j = await inbound(userId);
+    const seen: unknown[] = [];
+    const fake: Answerer = async (_e, args) => {
+      seen.push(args);
+      return {
+        text: "₦1,530 for $1",
+        outcome: "answered",
+        toolCalls: [{ name: "get_ngn_rate" }],
+        rounds: 2,
+      };
+    };
+    const batch = createMessageBatch("sabi-inbound", [
+      { id: "b1", timestamp: new Date(), attempts: 1, body: { ...j, text: "  dollar rate?  " } },
+    ]);
+    const ctx = createExecutionContext();
+    await handleQueueBatch(batch, env, client, fake);
+    expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(["b1"]);
+    expect(seen).toEqual([{ userId, text: "dollar rate?", waMessageId: j.waMessageId }]);
+    expect(sent).toEqual(["₦1,530 for $1"]);
+    const ev = await env.DB.prepare(
+      "SELECT props_json FROM events WHERE user_id = ? AND name = 'reply_sent'",
+    )
+      .bind(userId)
+      .first<{ props_json: string }>();
+    expect(JSON.parse(ev!.props_json)).toMatchObject({
+      outcome: "answered",
+      tools: ["get_ngn_rate"],
+      rounds: 2,
+    });
+  });
+
+  it("voice notes and stickers get a short note, without calling the brain", async () => {
+    const sent = captureSends();
+    const userId = await makeUser();
+    const fake = vi.fn<Answerer>();
+    const batch = createMessageBatch("sabi-inbound", [
+      {
+        id: "v1",
+        timestamp: new Date(),
+        attempts: 1,
+        body: { ...job(userId), kind: "audio", text: undefined },
+      },
+      {
+        id: "u1",
+        timestamp: new Date(),
+        attempts: 1,
+        body: { ...job(userId), kind: "unsupported", text: undefined },
+      },
+    ]);
+    const ctx = createExecutionContext();
+    await handleQueueBatch(batch, env, client, fake);
+    expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(["v1", "u1"]);
+    expect(sent).toEqual([VOICE_SOON_REPLY, UNSUPPORTED_REPLY]);
+    expect(fake).not.toHaveBeenCalled();
+  });
+
+  it("never sends a seed-phrase message to the brain", async () => {
+    captureSends();
+    const fake = vi.fn<Answerer>();
+    await (async () => {
+      const batch = createMessageBatch("sabi-inbound", [
+        {
+          id: "s1",
+          timestamp: new Date(),
+          attempts: 1,
+          body: { ...job(await makeUser()), text: "[hidden by Sabi]", secretWarning: true },
+        },
+      ]);
+      await handleQueueBatch(batch, env, client, fake);
+    })();
+    expect(fake).not.toHaveBeenCalled();
   });
 });
