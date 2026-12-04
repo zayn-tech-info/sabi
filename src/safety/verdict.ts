@@ -201,8 +201,7 @@ export function tokenVerdict(input: SafetyInput): VerdictResult {
         code: "liquidity_very_low",
         severity: "red",
         value: `${value} liquidity`,
-        meaning:
-          "Very little money in its main pool: selling even a small amount crashes the price.",
+        meaning: "Very little money in its main pool, so it can be hard to sell.",
         source: "geckoterminal",
       });
     } else if (liq < T.liquidityYellowUsd) {
@@ -243,7 +242,7 @@ export function tokenVerdict(input: SafetyInput): VerdictResult {
         code: "top_holders_very_high",
         severity: "red",
         value,
-        meaning: "A few wallets own most of the coins and could dump them on everyone.",
+        meaning: "A few wallets own most of the coins: they control the market for it.",
         source: "geckoterminal",
       });
     } else if (pct > T.top10YellowPct) {
@@ -251,7 +250,7 @@ export function tokenVerdict(input: SafetyInput): VerdictResult {
         code: "top_holders_high",
         severity: "yellow",
         value,
-        meaning: "A few wallets own a big share; if they sell, the price falls.",
+        meaning: "A few wallets own a big share of the coins.",
         source: "geckoterminal",
       });
     } else {
