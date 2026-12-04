@@ -412,8 +412,11 @@ describe("queue consumer: voice notes (Speko speech to text)", () => {
   const DOWNLOAD = "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1";
   const SPEKO = "https://api.speko.dev/v1/transcribe";
 
-  /** Fakes WhatsApp (media + sends) and Speko. `stt` is the transcript, or an HTTP error status. */
-  function voiceFetch(stt: string | number) {
+  /**
+   * Fakes WhatsApp (media + sends) and Speko. Each Speko call takes the next answer from `stt`: a
+   * transcript, or an HTTP error status (the last one repeats).
+   */
+  function voiceFetch(...answers: (string | number)[]) {
     const sent: string[] = [];
     const speko: { headers: Headers; bytes: number }[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -432,8 +435,9 @@ describe("queue consumer: voice notes (Speko speech to text)", () => {
           headers: new Headers(init?.headers),
           bytes: (init?.body as ArrayBuffer).byteLength,
         });
+        const stt = answers[Math.min(speko.length - 1, answers.length - 1)]!;
         if (typeof stt === "number") return graphResponse(stt, { error: "down", code: "X" });
-        const done = { text: stt, provider: "assemblyai", model: "m", confidence: 0.9 };
+        const done = { text: stt, provider: "elevenlabs", model: "m", confidence: 0.9 };
         return new Response(`event: done\ndata: ${JSON.stringify(done)}\n\n`, {
           headers: { "Content-Type": "text/event-stream" },
         });
@@ -490,13 +494,14 @@ describe("queue consumer: voice notes (Speko speech to text)", () => {
     expect(sent).toEqual(["SOL na ₦300,000"]);
     expect(await storedText(j)).toBe("Abeg wetin be SOL price today");
 
-    // Speko got the audio, an English hint (Pidgin is English-based) and the crypto words.
+    // Speko got the audio, the route to its multilingual model (auto language) and the word list.
     expect(speko).toHaveLength(1);
     expect(speko[0]!.bytes).toBe(4);
     expect(speko[0]!.headers.get("authorization")).toBe("Bearer test-speko-key");
     expect(speko[0]!.headers.get("content-type")).toBe("audio/ogg; codecs=opus");
-    expect(JSON.parse(speko[0]!.headers.get("x-speko-intent")!)).toEqual({ language: "en" });
+    expect(JSON.parse(speko[0]!.headers.get("x-speko-intent")!)).toEqual({ language: "yo" });
     expect(JSON.parse(speko[0]!.headers.get("x-speko-stt-options")!)).toEqual({
+      language: "auto",
       keywords: STT_KEYWORDS,
     });
 
@@ -505,15 +510,32 @@ describe("queue consumer: voice notes (Speko speech to text)", () => {
     )
       .bind(userId)
       .first<{ props_json: string }>();
-    expect(JSON.parse(ev!.props_json)).toMatchObject({ voice: true, stt: "assemblyai/m" });
+    expect(JSON.parse(ev!.props_json)).toMatchObject({ voice: true, stt: "elevenlabs/m" });
   });
 
-  it("Yoruba speakers get a Yoruba hint", async () => {
-    const { speko } = voiceFetch("Ẹ jọ̀ọ́, èló ni Solana");
-    const userId = await makeUser();
-    await env.DB.prepare("UPDATE users SET language = 'yo' WHERE id = ?").bind(userId).run();
-    await run(env, [await voiceJob(userId)]);
-    expect(JSON.parse(speko[0]!.headers.get("x-speko-intent")!)).toEqual({ language: "yo" });
+  it("a Yoruba voice note is passed on as Yoruba text, whatever the saved language", async () => {
+    voiceFetch("Báwo ni Sabi? Èló ni dollar báyìí nínú naira?");
+    const seen: { text: string }[] = [];
+    const fake: Answerer = async (_e, args) => {
+      seen.push(args);
+      return { text: "ok" };
+    };
+    const batch = createMessageBatch("sabi-inbound", [
+      { id: "y1", timestamp: new Date(), attempts: 1, body: await voiceJob(await makeUser()) },
+    ]);
+    await handleQueueBatch(batch, env, client, fake);
+    expect(seen[0]!.text).toBe("Báwo ni Sabi? Èló ni dollar báyìí nínú naira?");
+  });
+
+  it("falls back to the English route when the first fails or writes another alphabet", async () => {
+    for (const first of [503, "أفا أيدينا"]) {
+      vi.restoreAllMocks();
+      const { sent, speko } = voiceFetch(first, "How you dey?");
+      await run(env, [await voiceJob(await makeUser())]);
+      expect(speko).toHaveLength(2);
+      expect(JSON.parse(speko[1]!.headers.get("x-speko-intent")!)).toEqual({ language: "en" });
+      expect(sent).toEqual([ECHO_REPLY]);
+    }
   });
 
   it("asks the user to try again when Speko fails, in their language", async () => {

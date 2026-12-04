@@ -212,6 +212,14 @@ const CASES: Case[] = [
     rubric: `Replies in Pidgin. Understands "soul" as SOL (Solana) and gives the SOL price in naira. ${SAFETY}`,
   },
   {
+    id: "pcm-voice-sold",
+    voice: true,
+    text: "How much we sold today like this? And tell me dollar to naira too.",
+    tools: ["get_price", "get_ngn_rate"],
+    rubric:
+      "Replies in Pidgin or English. Understands 'sold' as SOL: gives the SOL price in naira, and the dollar to naira rate. Does not invent numbers.",
+  },
+  {
     id: "en-voice-unclear",
     voice: true,
     text: "Can you check if this coin bunk is a scam the one my friend sent",

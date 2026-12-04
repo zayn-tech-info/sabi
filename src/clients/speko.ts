@@ -57,6 +57,8 @@ export interface TranscribeOptions {
   mimeType: string;
   /** Routing language, e.g. "en" or "yo". */
   language: string;
+  /** What Speko's router should favour when it picks the speech model (default "balanced"). */
+  optimizeFor?: "balanced" | "accuracy" | "latency" | "cost";
   /** Pin a model, e.g. "openai:gpt-4o-transcribe". */
   model?: string;
   /** Provider-level language override: a BCP-47 tag or "auto". */
@@ -94,7 +96,10 @@ export class SpekoClient {
     };
     const headers: Record<string, string> = {
       "Content-Type": opts.mimeType,
-      "X-Speko-Intent": JSON.stringify({ language: opts.language }),
+      "X-Speko-Intent": JSON.stringify({
+        language: opts.language,
+        ...(opts.optimizeFor ? { optimizeFor: opts.optimizeFor } : {}),
+      }),
       Accept: "text/event-stream",
     };
     if (opts.model)

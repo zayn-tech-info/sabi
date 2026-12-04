@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES, WhatsAppClient, WhatsAppError } from "../src/clients/whatsapp";
 import { SpekoClient, SpekoError, audioFormat, parseSse } from "../src/clients/speko";
-import { isEmptySpeech } from "../src/voice/transcribe";
+import { isEmptySpeech, isLatinScript } from "../src/voice/transcribe";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -138,6 +138,14 @@ describe("isEmptySpeech", () => {
     for (const t of ["", "  ", "...", "Hmm.", "Uhm, um", "Mm-hmm"])
       expect(isEmptySpeech(t)).toBe(true);
     for (const t of ["hi", "SOL", "Abeg", "Ẹ jọ̀ọ́"]) expect(isEmptySpeech(t)).toBe(false);
+  });
+});
+
+describe("isLatinScript", () => {
+  it("accepts Pidgin, English and Yoruba with tone marks; rejects other alphabets", () => {
+    for (const t of ["How you dey?", "Báwo ni Sàbí? Ẹ jọ̀ọ́", "₦200,000 SOL"])
+      expect(isLatinScript(t)).toBe(true);
+    for (const t of ["أفا أيدينا", "साबी दे हीर"]) expect(isLatinScript(t)).toBe(false);
   });
 });
 

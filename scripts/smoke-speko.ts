@@ -31,8 +31,8 @@ function wordMatch(expected: string, heard: string): number {
 
 let failures = 0;
 for (const [name, query] of [
-  ["Pidgin/English (as Sabi sends it)", "language=en&keywords=1"],
-  ["without the keyword hint", "language=en"],
+  ["as Sabi sends it (multilingual)", "language=yo&sttLanguage=auto&keywords=1"],
+  ["fallback route (English)", "language=en&keywords=1"],
 ] as const) {
   const res = await fetch(new URL(`/admin/speko/stt?${query}`, base), {
     method: "POST",

@@ -201,9 +201,13 @@ admin.post("/speko/stt", async (c) => {
     }
     const model = c.req.query("model");
     const sttLanguage = c.req.query("sttLanguage");
+    const optimizeFor = c.req.query("optimizeFor");
     const t = await spekoFromEnv(c.env).transcribe(audio, {
       mimeType,
       language: c.req.query("language") ?? "en",
+      ...(optimizeFor === "accuracy" || optimizeFor === "latency" || optimizeFor === "cost"
+        ? { optimizeFor }
+        : {}),
       ...(c.req.query("keywords") === "1" ? { keywords: STT_KEYWORDS } : {}),
       ...(model ? { model } : {}),
       ...(sttLanguage ? { sttLanguage } : {}),
