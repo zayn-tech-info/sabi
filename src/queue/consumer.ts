@@ -239,6 +239,7 @@ async function processInbound(
     text,
     waMessageId: job.waMessageId,
     ...(voice ? { voice: true } : {}),
+    ...(job.forwarded ? { forwarded: true } : {}),
   });
   await reply(job, env, client, markRead, res.text, "reply_sent", {
     outcome: res.outcome,
@@ -248,6 +249,7 @@ async function processInbound(
     via: meta.via,
     waitMs: meta.waitMs,
     ...(voice ? { voice: true, sttMs: voice.sttMs, stt: voice.stt } : {}),
+    ...(job.forwarded ? { forwarded: true } : {}),
   });
 }
 

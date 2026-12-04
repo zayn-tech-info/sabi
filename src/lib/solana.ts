@@ -103,3 +103,46 @@ export async function verifyEd25519(
     return false;
   }
 }
+
+// Ed25519 field prime and curve constant d = -121665/121666 (mod p).
+const P = 2n ** 255n - 19n;
+const D = mod(-121665n * modPow(121666n, P - 2n));
+
+function mod(a: bigint): bigint {
+  const r = a % P;
+  return r >= 0n ? r : r + P;
+}
+
+function modPow(base: bigint, exp: bigint): bigint {
+  let result = 1n;
+  let b = mod(base);
+  let e = exp;
+  while (e > 0n) {
+    if (e & 1n) result = (result * b) % P;
+    b = (b * b) % P;
+    e >>= 1n;
+  }
+  return result;
+}
+
+/**
+ * True when the address is a normal key someone can hold (a point on the Ed25519 curve). Addresses
+ * that are off the curve are "program-derived": owned by a program (a trading pool, a bonding
+ * curve, a lock), never by a person. Same test as Solana's PublicKey.isOnCurve.
+ */
+export function isOnCurve(address: string): boolean {
+  const bytes = base58Decode(address);
+  if (bytes?.length !== 32) return false;
+  let y = 0n;
+  for (let i = 31; i >= 0; i--) y = (y << 8n) | BigInt(bytes[i]!);
+  const xOdd = (y >> 255n) & 1n;
+  y &= (1n << 255n) - 1n;
+  if (y >= P) return false;
+  const y2 = (y * y) % P;
+  const u = mod(y2 - 1n);
+  const v = mod(D * y2 + 1n);
+  const x2 = (u * modPow(v, P - 2n)) % P;
+  if (x2 === 0n) return xOdd === 0n;
+  // x² must be a square: Euler's criterion.
+  return modPow(x2, (P - 1n) / 2n) === 1n;
+}

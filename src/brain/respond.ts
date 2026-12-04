@@ -21,6 +21,8 @@ export interface RespondArgs {
   waMessageId: string | null;
   /** The text is a transcribed voice note. */
   voice?: boolean;
+  /** The message was forwarded from another chat. */
+  forwarded?: boolean;
 }
 
 export async function respond(
@@ -68,6 +70,7 @@ export async function respond(
       addresses,
       firstContact: !replied && history.length === 0,
       ...(args.voice ? { voice: true } : {}),
+      ...(args.forwarded ? { forwarded: true } : {}),
       now: now(),
     },
     {

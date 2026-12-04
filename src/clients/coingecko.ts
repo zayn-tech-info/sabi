@@ -24,6 +24,7 @@ export const TTL = {
   trending: 300,
   info: 600,
   holders: 600,
+  coin: 86_400,
 } as const;
 
 // ---------- Result types ----------
@@ -491,6 +492,27 @@ export class CoinGeckoClient {
         cached: coins.source.cached && pools.source.cached,
       },
     };
+  }
+
+  /** The Solana token address (mint) of a listed coin, or null if it isn't on Solana. */
+  async getCoinSolanaAddress(id: string): Promise<Sourced<string | null>> {
+    const endpoint = "/coins/{id}";
+    if (!/^[a-z0-9-]{1,100}$/.test(id)) throw new CoinGeckoError("Bad coin id", 400, endpoint);
+    const { body, source } = await this.get<{ platforms?: Record<string, string | null> }>(
+      endpoint,
+      `/coins/${id}`,
+      {
+        localization: false,
+        tickers: false,
+        market_data: false,
+        community_data: false,
+        developer_data: false,
+        sparkline: false,
+      },
+      TTL.coin,
+    );
+    const mint = body.platforms?.[NETWORK]?.trim() ?? "";
+    return { data: isValidSolanaAddress(mint) ? mint : null, source };
   }
 
   /** Trending Solana pools right now. */
