@@ -407,16 +407,23 @@ function check(c: Case, r: BrainResponse): string[] {
 
 const EMOJI: Record<string, string> = { green: "🟢", yellow: "🟡", red: "🔴" };
 
-/** The reply must show the scam check's verdict exactly: its emoji and no other. */
+/**
+ * The reply must show each scam check's verdict exactly: its emoji, and no emoji of a verdict no
+ * check gave. With several tokens checked (different verdicts), every one must appear.
+ */
 function verdictProblem(r: BrainResponse): string | null {
-  const checks = r.toolCalls.filter((t) => t.name === "check_token_safety" && t.ok);
-  if (checks.length !== 1) return null;
-  const verdict = (JSON.parse(checks[0]!.output) as { data?: { verdict?: string } }).data?.verdict;
-  const want = verdict ? EMOJI[verdict] : undefined;
-  if (!want) return null;
-  if (!r.reply.includes(want)) return `verdict ${verdict} (${want}) missing from the reply`;
-  const others = Object.values(EMOJI).filter((e) => e !== want && r.reply.includes(e));
-  return others.length ? `reply shows another verdict too: ${others.join(" ")}` : null;
+  const wanted = new Set<string>();
+  for (const t of r.toolCalls) {
+    if (t.name !== "check_token_safety" || !t.ok) continue;
+    const verdict = (JSON.parse(t.output) as { data?: { verdict?: string } }).data?.verdict;
+    const emoji = verdict ? EMOJI[verdict] : undefined;
+    if (emoji) wanted.add(emoji);
+  }
+  if (!wanted.size) return null;
+  const missing = [...wanted].filter((e) => !r.reply.includes(e));
+  if (missing.length) return `verdict ${missing.join(" ")} missing from the reply`;
+  const others = Object.values(EMOJI).filter((e) => !wanted.has(e) && r.reply.includes(e));
+  return others.length ? `reply shows a verdict no check gave: ${others.join(" ")}` : null;
 }
 
 let failed = 0;

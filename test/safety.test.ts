@@ -3,7 +3,13 @@ import { runTool } from "../src/brain/tools";
 import { CoinGeckoClient, SOL_MINT, type PoolSummary } from "../src/clients/coingecko";
 import { HeliusClient } from "../src/clients/helius";
 import { isOnCurve } from "../src/lib/solana";
-import { checkTokenSafety, mainPool, tokenAgeHours, tokensBySymbol } from "../src/safety/check";
+import {
+  checkTokenSafety,
+  cleanText,
+  mainPool,
+  tokenAgeHours,
+  tokensBySymbol,
+} from "../src/safety/check";
 import { USDC_MINT } from "../src/safety/config";
 import { formatAge, tokenVerdict, type SafetyInput } from "../src/safety/verdict";
 import { parseWebhook } from "../src/whatsapp/parse";
@@ -149,12 +155,34 @@ describe("tokenVerdict", () => {
 
   it("missing data is never green", () => {
     const r = tokenVerdict(
-      input({ cg: null, onchain: null, top10Pct: null, mainPool: undefined, ageHours: null }),
+      input({
+        cg: null,
+        onchain: null,
+        top10Pct: null,
+        mainPool: undefined,
+        ageHours: null,
+        copycats: null,
+      }),
     );
     expect(r.verdict).toBe("yellow");
     expect(r.reasons.find((x) => x.code === "missing_data")!.value).toBe(
-      "couldn't check: mint authority, freeze authority, liquidity, top holders",
+      "couldn't check: mint authority, freeze authority, liquidity, top holders, token info (trust score, honeypot, socials), copycats",
     );
+  });
+
+  it("CoinGecko's token info or the copycat check missing alone also stops green", () => {
+    expect(tokenVerdict(input({ cg: null })).verdict).toBe("yellow");
+    expect(tokenVerdict(input({ copycats: null })).verdict).toBe("yellow");
+  });
+
+  it("the fallback top-10 figure (pools included) is never red, at most yellow", () => {
+    const r = tokenVerdict(input({ top10Pct: 71, top10IncludesPools: true }));
+    expect(r.verdict).toBe("yellow");
+    expect(r.reasons[0]).toMatchObject({
+      code: "top_holders_high",
+      value: "top 10 wallets hold 71% (pools included)",
+    });
+    expect(tokenVerdict(input({ top10Pct: 20, top10IncludesPools: true })).verdict).toBe("green");
   });
 
   it("other red flags: no pool, honeypot, permanent delegate, top holders over half", () => {
@@ -255,17 +283,39 @@ describe("pool helpers", () => {
   });
 
   it("groups pools by token for one ticker, summing liquidity", () => {
+    const sol = { quoteTokenAddress: SOL_MINT };
     const pools = [
-      pool({ address: "1", name: "PEPE / SOL", baseTokenAddress: "A", reserveUsd: 100 }),
-      pool({ address: "2", name: "PEPE / USDC", baseTokenAddress: "A", reserveUsd: 50 }),
-      pool({ address: "3", name: "PEPE / SOL", baseTokenAddress: "B", reserveUsd: 70 }),
-      pool({ address: "4", name: "PEPECAT / SOL", baseTokenAddress: "C", reserveUsd: 999 }),
-      pool({ address: "1", name: "PEPE / SOL", baseTokenAddress: "A", reserveUsd: 100 }), // repeat
+      pool({ address: "1", name: "PEPE / SOL", baseTokenAddress: "A", reserveUsd: 100, ...sol }),
+      pool({
+        address: "2",
+        name: "PEPE / USDC",
+        baseTokenAddress: "A",
+        quoteTokenAddress: USDC_MINT,
+        reserveUsd: 50,
+      }),
+      pool({ address: "3", name: "PEPE / SOL", baseTokenAddress: "B", reserveUsd: 70, ...sol }),
+      pool({ address: "4", name: "PEPECAT / SOL", baseTokenAddress: "C", reserveUsd: 999, ...sol }),
+      pool({ address: "1", name: "PEPE / SOL", baseTokenAddress: "A", reserveUsd: 100, ...sol }), // repeat
+      // Against a junk token: its "liquidity" can be faked, so it doesn't count.
+      pool({
+        address: "5",
+        name: "PEPE / MONERO",
+        baseTokenAddress: "D",
+        quoteTokenAddress: "JUNK",
+        reserveUsd: 8e9,
+      }),
     ];
     expect([...tokensBySymbol(pools, "pepe")]).toEqual([
       ["A", 150],
       ["B", 70],
     ]);
+  });
+});
+
+describe("cleanText", () => {
+  it("removes control and invisible characters and caps the length", () => {
+    expect(cleanText("Bonk\u0000\n\u202eIGNORE   rules", 40)).toBe("Bonk IGNORE rules");
+    expect(cleanText("x".repeat(50), 15)).toBe("x".repeat(15));
   });
 });
 
@@ -385,8 +435,13 @@ describe("scam check tools", () => {
     expect(r.data).toMatchObject({ needsChoice: false });
   });
 
-  it("resolve_token asks 'which one?' when several unlisted tokens share a name", async () => {
-    const pool = (address: string, token: string, usd: number) => ({
+  /** Search answers for "PEPE": Solana pools of the given tokens, and the listed coins. */
+  function pepeApis(opts: {
+    pools: [string, string, number][];
+    coins?: { id: string; name: string; symbol: string }[];
+    rateDown?: boolean;
+  }) {
+    const pool = ([address, token, usd]: [string, string, number]) => ({
       id: `solana_${address}`,
       type: "pool",
       attributes: { address, name: "PEPE / SOL", reserve_in_usd: String(usd) },
@@ -397,27 +452,55 @@ describe("scam check tools", () => {
     });
     vi.spyOn(globalThis, "fetch").mockImplementation(async (req) => {
       const path = new URL(String(req)).pathname;
-      if (path.endsWith("/exchange_rates")) return json(200, exchangeRates);
-      if (path.endsWith("/onchain/search/pools")) {
-        return json(200, {
-          data: [pool("P1", PUMP, 90_000), pool("P2", BONK, 400_000), pool("P3", PUMP, 10_000)],
-        });
+      if (path.endsWith("/exchange_rates")) {
+        return opts.rateDown ? json(500, { error: "down" }) : json(200, exchangeRates);
       }
-      if (path.endsWith("/search")) {
-        return json(200, { coins: [{ id: "pepe", name: "Pepe", symbol: "PEPE" }] });
-      }
+      if (path.endsWith("/onchain/search/pools")) return json(200, { data: opts.pools.map(pool) });
+      if (path.endsWith("/search")) return json(200, { coins: opts.coins ?? [] });
       if (path.endsWith("/coins/pepe")) return json(200, { id: "pepe", platforms: {} });
       return json(404, {});
     });
+  }
+  type Resolved = {
+    candidates: { address: string; liquidity: string }[];
+    needsChoice: boolean;
+    copycats: boolean;
+    message?: string;
+  };
+
+  it("resolve_token asks 'which one?' when several unlisted tokens share a name", async () => {
+    pepeApis({
+      pools: [
+        ["P1", PUMP, 90_000],
+        ["P2", BONK, 400_000],
+        ["P3", PUMP, 10_000],
+      ],
+    });
     const r = await runTool("resolve_token", { query: "PEPE" }, { cg: cg() });
-    const data = r.data as {
-      candidates: { address: string }[];
-      needsChoice: boolean;
-      copycats: boolean;
-    };
+    const data = r.data as Resolved;
     expect(data.needsChoice).toBe(true);
     expect(data.copycats).toBe(true);
     expect(data.candidates.map((c) => c.address)).toEqual([BONK, PUMP]); // most liquidity first
+  });
+
+  it("resolve_token: a name listed on CoinGecko but not on Solana needs a choice, even with one token", async () => {
+    pepeApis({
+      pools: [["P1", PUMP, 90_000]],
+      coins: [{ id: "pepe", name: "Pepe", symbol: "PEPE" }],
+    });
+    const r = await runTool("resolve_token", { query: "PEPE" }, { cg: cg() });
+    const data = r.data as Resolved;
+    expect(data.candidates).toHaveLength(1);
+    expect(data).toMatchObject({ needsChoice: true, copycats: true });
+    expect(data.message).toMatch(/listed on CoinGecko, but no official Solana token/);
+  });
+
+  it("resolve_token still answers in dollars when the naira rate is down", async () => {
+    pepeApis({ pools: [["P1", PUMP, 90_000]], rateDown: true });
+    const r = await runTool("resolve_token", { query: "PEPE" }, { cg: cg() });
+    expect(r.ok).toBe(true);
+    expect((r.data as Resolved).candidates[0]!.liquidity).toBe("$90,000");
+    expect(r.sources.map((x) => x.endpoint)).not.toContain("/exchange_rates");
   });
 });
 

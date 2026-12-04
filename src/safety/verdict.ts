@@ -229,6 +229,7 @@ export function tokenVerdict(input: SafetyInput): VerdictResult {
   if (input.top10Pct != null) {
     const pct = input.top10Pct;
     const value = `top 10 wallets hold ${trimNum(pct)}%${input.top10IncludesPools ? " (pools included)" : ""}`;
+    // With pools and exchanges counted in (fallback figure), the real share is lower: at most yellow.
     if (stable) {
       add({
         code: "holders_stablecoin",
@@ -237,7 +238,7 @@ export function tokenVerdict(input: SafetyInput): VerdictResult {
         meaning: "For stablecoins the biggest holders are mostly exchanges and apps.",
         source: "geckoterminal",
       });
-    } else if (pct > T.top10RedPct) {
+    } else if (pct > T.top10RedPct && !input.top10IncludesPools) {
       add({
         code: "top_holders_very_high",
         severity: "red",
@@ -334,6 +335,8 @@ export function tokenVerdict(input: SafetyInput): VerdictResult {
     });
   }
 
+  if (!input.cg) missing.push("token info (trust score, honeypot, socials)");
+  if (input.copycats == null) missing.push("copycats");
   if (missing.length) {
     add({
       code: "missing_data",

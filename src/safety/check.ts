@@ -70,8 +70,12 @@ export async function checkTokenSafety(mint: string, deps: SafetyDeps): Promise<
   const ageHours = poolList ? tokenAgeHours(poolList, now) : null;
   const copy = ok(copycats);
 
+  // A token's name and symbol are chosen by its creator: keep them short and printable.
+  const name = cleanText(tokenInfo?.name ?? "", 40);
+  const symbol = cleanText(tokenInfo?.symbol ?? "", 15);
+
   const input: SafetyInput = {
-    symbol: tokenInfo?.symbol ?? "",
+    symbol,
     listed: Boolean(tokenInfo?.coingeckoCoinId),
     stablecoin: STABLECOINS[mint] ?? null,
     cg: tokenInfo
@@ -108,8 +112,8 @@ export async function checkTokenSafety(mint: string, deps: SafetyDeps): Promise<
   return {
     ...tokenVerdict(input),
     token: {
-      name: tokenInfo?.name ?? "",
-      symbol: tokenInfo?.symbol ?? "",
+      name,
+      symbol,
       address: mint,
       listedOnCoinGecko: Boolean(tokenInfo?.coingeckoCoinId),
     },
@@ -125,6 +129,19 @@ export async function checkTokenSafety(mint: string, deps: SafetyDeps): Promise<
     checkedOnSolana: authorities !== null,
     sources,
   };
+}
+
+/** Removes control and invisible format characters, squeezes spaces and caps the length. */
+export function cleanText(s: string, max: number): string {
+  return [
+    ...s
+      .replace(/[\p{Cc}\p{Cf}]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ]
+    .slice(0, max)
+    .join("")
+    .trim();
 }
 
 const SOURCES = ["info", "top_holders", "pools", "ngn_rate", "helius", "copycats"];
@@ -236,7 +253,7 @@ async function countCopycats(
   return { count, source: found.source };
 }
 
-/** Liquidity (USD, all pools summed) of each token whose ticker matches, by token address. */
+/** Liquidity (USD, pools against SOL/USDC/USDT summed) of each token with this ticker, by address. */
 export function tokensBySymbol(pools: PoolSummary[], symbol: string): Map<string, number> {
   const want = symbol.trim().toLowerCase();
   const out = new Map<string, number>();
@@ -247,7 +264,8 @@ export function tokensBySymbol(pools: PoolSummary[], symbol: string): Map<string
     const [base, quote] = p.name.split("/").map((s) => s.trim().toLowerCase());
     const address =
       base === want ? p.baseTokenAddress : quote === want ? p.quoteTokenAddress : null;
-    if (!address) continue;
+    // Only pools against SOL/USDC/USDT count, as for the main pool: junk-vs-junk pools fake money.
+    if (!address || !REFERENCE_MINTS.has(otherSide(address, p) ?? "")) continue;
     out.set(address, (out.get(address) ?? 0) + (p.reserveUsd ?? 0));
   }
   return out;

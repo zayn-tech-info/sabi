@@ -307,8 +307,11 @@ async function resolveToken({ cg }: ToolContext, query: string): Promise<ToolRes
       sources: [],
     };
   }
-  const [found, rate] = await Promise.all([cg.searchTokens(query), cg.getNgnRate()]);
-  const sources: Source[] = [found.source, rate.source];
+  const [found, rate] = await Promise.all([
+    cg.searchTokens(query),
+    cg.getNgnRate().catch(() => null), // without a rate, money is shown in dollars only
+  ]);
+  const sources: Source[] = [found.source, ...(rate ? [rate.source] : [])];
   const q = query.toLowerCase();
 
   // The real coin, when CoinGecko lists one with this exact ticker or name on Solana.
@@ -337,7 +340,9 @@ async function resolveToken({ cg }: ToolContext, query: string): Promise<ToolRes
     }
   }
   const money = (usd: number) =>
-    `${formatNairaCompact(usd * rate.data)} (${formatUsdCompact(usd)})`;
+    rate
+      ? `${formatNairaCompact(usd * rate.data)} (${formatUsdCompact(usd)})`
+      : formatUsdCompact(usd);
   const others = [...bySymbol]
     .filter(([address]) => address !== official?.address)
     .sort(([, a], [, b]) => b - a)
@@ -376,19 +381,24 @@ async function resolveToken({ cg }: ToolContext, query: string): Promise<ToolRes
       sources,
     };
   }
-  const copycats = others.length > (official ? 0 : 1);
-  const needsChoice = !official && candidates.length > 1;
+  // A coin CoinGecko lists under this name, but not on Solana (e.g. PEPE on Ethereum): every
+  // Solana token with the name may be a copy, even a single one.
+  const listedElsewhere = Boolean(listed) && !official;
+  const copycats = listedElsewhere || others.length > (official ? 0 : 1);
+  const needsChoice = listedElsewhere || (!official && candidates.length > 1);
   return {
     ok: true,
     data: {
       candidates,
       copycats,
       needsChoice,
-      message: needsChoice
-        ? "Several tokens use this name. Show the user these options (liquidity, age) and ask which one they mean, or ask for the address. Warn that scammers copy names."
-        : official && copycats
-          ? "The first candidate is the coin CoinGecko lists; the others copy its name."
-          : undefined,
+      message: listedElsewhere
+        ? "This name is listed on CoinGecko, but no official Solana token was confirmed. These Solana tokens use the name: ask which one the user means, or for the address. Warn that scammers copy names."
+        : needsChoice
+          ? "Several tokens use this name. Show the user these options (liquidity, age) and ask which one they mean, or ask for the address. Warn that scammers copy names."
+          : official && copycats
+            ? "The first candidate is the coin CoinGecko lists; the others copy its name."
+            : undefined,
     },
     sources,
   };
