@@ -141,6 +141,18 @@ export class HeliusClient {
     return toSol(res.value);
   }
 
+  /** A recent blockhash, needed to build a transaction (it expires after about a minute). */
+  async getLatestBlockhash(): Promise<{ blockhash: string; lastValidBlockHeight: number }> {
+    const res = await this.rpc<{ value: { blockhash: string; lastValidBlockHeight: number } }>(
+      "getLatestBlockhash",
+      [{ commitment: "confirmed" }],
+    );
+    if (!isValidSolanaAddress(res.value?.blockhash ?? "")) {
+      throw new HeliusError("Bad blockhash from Solana", 502);
+    }
+    return res.value;
+  }
+
   /**
    * SOL + every token a wallet holds (DAS getAssetsByOwner with fungible tokens and native balance).
    * Reads up to `maxPages` pages of `limit` assets (NFTs count towards the page size too).

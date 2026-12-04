@@ -48,6 +48,9 @@
     "SOLANA_CLUSTER": "mainnet-beta",
     "DEFAULT_LANGUAGE": "pcm",
     "VOICE_REPLIES": "true",
+    // Swaps: "practice" = real prices and quotes, but the user approves a free stand-in transaction
+    // on Solana devnet (no real money). "live" = the real Jupiter swap on mainnet.
+    "SWAP_MODE": "practice",
     "PRICE_GUARD_WARN_PCT": "1.5",
     "PRICE_GUARD_BLOCK_PCT": "5",
     // Spam limit per user: max messages per window (seconds).

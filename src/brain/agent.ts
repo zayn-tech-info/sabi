@@ -52,6 +52,8 @@ export interface BrainDeps {
   saveWallet?: ToolContext["saveWallet"];
   /** Makes a connect-wallet link (create_connect_link tool). */
   createConnectLink?: ToolContext["createConnectLink"];
+  /** Swap settings and link maker (prepare_swap tool). */
+  swap?: ToolContext["swap"];
   now?: () => number;
 }
 
@@ -71,6 +73,7 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
     linkedWallet: input.linkedWallet ?? null,
     saveWallet: deps.saveWallet,
     createConnectLink: deps.createConnectLink,
+    swap: deps.swap,
   };
   const fail = (rounds: number): BrainResult => ({
     text: FALLBACK_REPLY[lang],

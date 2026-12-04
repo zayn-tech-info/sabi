@@ -202,20 +202,20 @@ describe("runBrain", () => {
     expect(res.toolCalls).toHaveLength(MAX_TOOL_ROUNDS);
   });
 
-  it("answers 'coming soon' tools honestly, with no CoinGecko footer", async () => {
+  it("passes a tool's error back honestly, with no CoinGecko footer", async () => {
     const { client, requests } = fakeClaude([
       useTool(
         "prepare_swap",
         { from: "USDC", to: "SOL", amount: 5000, amountCurrency: "NGN" },
         "toolu_w",
       ),
-      say("Swap dey come soon!"),
+      say("Swap no dey available here."),
     ]);
     const res = await runBrain(input(), { claude: client, cg: fakeCoinGecko() });
-    expect(res.text).toBe("Swap dey come soon!");
+    expect(res.text).toBe("Swap no dey available here.");
     const result = (requests[1]!.body.messages.at(-1)!.content as Record<string, unknown>[])[0]!;
     expect(result).toMatchObject({ tool_use_id: "toolu_w", is_error: true });
-    expect(JSON.parse(String(result.content))).toMatchObject({ ok: false, error: "coming_soon" });
+    expect(JSON.parse(String(result.content))).toMatchObject({ ok: false, error: "unavailable" });
   });
 
   it("runs several tool calls from one turn together", async () => {

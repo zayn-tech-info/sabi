@@ -1,9 +1,9 @@
 // F1 Connect wallet (SABI_PLAN.md Section 3.2, option A): a one-time link that opens the approve
 // page inside Phantom, where the user signs a message to prove the wallet is theirs.
 import type { Language } from "../brain/prompt";
-import { WhatsAppClient, whatsAppConfigFromEnv } from "../clients/whatsapp";
+import type { WhatsAppClient } from "../clients/whatsapp";
 import { shortAddress } from "../lib/format";
-import { log } from "../lib/logger";
+import { notifyUser } from "./notify";
 import { ACTION_TTL_MS, connectMessage, createAction, phantomBrowseLink, randomHex } from "./store";
 
 export interface ConnectLink {
@@ -64,26 +64,5 @@ export async function notifyConnected(
   wallet: string,
   client?: WhatsAppClient,
 ): Promise<void> {
-  try {
-    const user = await env.DB.prepare("SELECT wa_id, language FROM users WHERE id = ?")
-      .bind(userId)
-      .first<{ wa_id: string; language: string | null }>();
-    if (!user) return;
-    const lang = asLang(user.language) ?? asLang(String(env.DEFAULT_LANGUAGE)) ?? "pcm";
-    const text = CONNECTED[lang](shortAddress(wallet));
-    const wa = client ?? new WhatsAppClient(whatsAppConfigFromEnv(env));
-    const outId = await wa.sendText(user.wa_id, text);
-    await env.DB.prepare(
-      `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
-       VALUES (?, ?, ?, 'out', 'text', ?, ?)`,
-    )
-      .bind(crypto.randomUUID(), outId || null, userId, text, Date.now())
-      .run();
-  } catch (err) {
-    log.warn("connect_notify_failed", { error: err instanceof Error ? err.name : "unknown" });
-  }
-}
-
-function asLang(v: string | null): Language | null {
-  return v === "pcm" || v === "en" || v === "yo" ? v : null;
+  await notifyUser(env, userId, (lang) => CONNECTED[lang](shortAddress(wallet)), client);
 }
