@@ -18,6 +18,13 @@ export const STT_KEYWORDS = [
   "Phantom",
   "Jupiter",
   "wallet",
+  // Common Pidgin words, so they aren't heard as English ("dey" as "day").
+  "dey",
+  "wetin",
+  "abeg",
+  "how far",
+  "una",
+  "wahala",
 ];
 
 /** Sent when a voice note can't be understood (plan Section 3.6). */
@@ -46,15 +53,24 @@ export interface VoiceTranscript {
 }
 
 /**
- * Downloads the voice note and transcribes it. `language` is the user's saved language: Yoruba
- * speakers get a Yoruba hint; Pidgin and English both use "en" (Pidgin is English-based, and
- * "auto" was worse in testing: it wrote English speech in Hindi script).
+ * How Sabi asks Speko to transcribe, best first (tested on real Pidgin, English and Yoruba voice
+ * notes, 2026-12-04). Speko picks the speech model from the routing language and ignores model pins:
+ * - "yo" routes to ElevenLabs Scribe, a multilingual model; with sttLanguage "auto" it detects the
+ *   language itself. It was the most accurate for all three languages (Pidgin "how you dey", real
+ *   Yoruba with tone marks) and the fastest (0.4-2 s).
+ * - "en" routes to AssemblyAI (4-8 s, writes Pidgin as English, can't do Yoruba): the fallback.
+ * The reply language is then detected from the transcript by the brain, as for typed messages.
  */
+export const STT_ROUTES: { language: string; sttLanguage?: string }[] = [
+  { language: "yo", sttLanguage: "auto" },
+  { language: "en" },
+];
+
+/** Downloads the voice note and transcribes it (falling back to the next route on failure). */
 export async function transcribeVoiceNote(
   env: Env,
   client: WhatsAppClient,
   job: InboundJob,
-  language: Language | null,
 ): Promise<VoiceTranscript> {
   if (!job.mediaId) throw new VoiceError("no_media");
   const started = Date.now();
@@ -68,24 +84,39 @@ export async function transcribeVoiceNote(
       err instanceof WhatsAppError ? String(err.status) : undefined,
     );
   }
-  let text: string;
-  let provider: string;
-  try {
-    const t = await spekoFromEnv(env).transcribe(media.data, {
-      mimeType: job.mimeType ?? media.mimeType,
-      language: language === "yo" ? "yo" : "en",
-      keywords: STT_KEYWORDS,
-    });
-    text = t.text;
-    provider = `${t.provider}/${t.model}`;
-  } catch (err) {
-    throw new VoiceError(
-      "speech_to_text",
-      err instanceof SpekoError ? `${err.status}/${err.code ?? "-"}` : undefined,
-    );
+  const speko = spekoFromEnv(env);
+  let failure: VoiceError = new VoiceError("speech_to_text");
+  for (const route of STT_ROUTES) {
+    try {
+      const t = await speko.transcribe(media.data, {
+        mimeType: job.mimeType ?? media.mimeType,
+        ...route,
+        keywords: STT_KEYWORDS,
+      });
+      if (isEmptySpeech(t.text)) {
+        failure = new VoiceError("empty");
+        continue;
+      }
+      // Auto-detect can mistake unclear speech for another script (Arabic, Hindi…): try the next.
+      if (!isLatinScript(t.text)) {
+        failure = new VoiceError("speech_to_text", "wrong_script");
+        continue;
+      }
+      return { text: t.text, ms: Date.now() - started, provider: `${t.provider}/${t.model}` };
+    } catch (err) {
+      failure = new VoiceError(
+        "speech_to_text",
+        err instanceof SpekoError ? `${err.status}/${err.code ?? "-"}` : undefined,
+      );
+    }
   }
-  if (isEmptySpeech(text)) throw new VoiceError("empty");
-  return { text, ms: Date.now() - started, provider };
+  throw failure;
+}
+
+/** Pidgin, English and Yoruba are all written in Latin letters (Yoruba with tone marks). */
+export function isLatinScript(text: string): boolean {
+  const letters = text.match(/\p{L}/gu) ?? [];
+  return letters.every((ch) => /\p{Script=Latin}/u.test(ch));
 }
 
 /** Nothing said: no words, or only sounds like "uhm", "hmm". */

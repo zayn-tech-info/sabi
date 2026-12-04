@@ -202,7 +202,7 @@ async function processInbound(
   if (job.kind === "audio") {
     const language = await savedLanguage(env, job.userId);
     try {
-      const t = await transcribeVoiceNote(env, client, job, language);
+      const t = await transcribeVoiceNote(env, client, job);
       text = t.text;
       voice = { sttMs: t.ms, stt: t.provider };
     } catch (err) {

@@ -88,7 +88,7 @@ export function contextNote(ctx: UserContext): string {
     ...(ctx.firstContact ? ["- This is the user's first message to Sabi: welcome them"] : []),
     ...(ctx.voice
       ? [
-          "- The latest message was a voice note, transcribed automatically: words may be misheard (e.g. 'soul' or 'sol' = SOL, 'bunk' = BONK, 'day' = dey). If something important is unclear, ask",
+          "- The latest message was a voice note, transcribed automatically: words may be misheard (e.g. 'soul', 'sol' or 'sold' = SOL, 'bunk' = BONK, 'day' = dey). If something important is unclear, ask",
         ]
       : []),
     `- Today's date: ${new Date(ctx.now).toISOString().slice(0, 10)}`,
