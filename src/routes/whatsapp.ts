@@ -138,6 +138,7 @@ function toJob(msg: InboundMessage, userId: string, secretWarning: boolean): Inb
     ...(msg.mediaId ? { mediaId: msg.mediaId } : {}),
     ...(msg.mimeType ? { mimeType: msg.mimeType } : {}),
     ...(msg.voice ? { voice: true } : {}),
+    ...(msg.forwarded ? { forwarded: true } : {}),
     ...(msg.replyId ? { replyId: msg.replyId } : {}),
   };
 }

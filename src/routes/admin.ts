@@ -277,6 +277,7 @@ interface BrainRequest {
   /** Pretend this is the user's first message (welcome). */
   firstContact?: unknown;
   voice?: unknown;
+  forwarded?: unknown;
   /** Optional rubric: a Claude Haiku judge grades the reply against it. */
   rubric?: unknown;
 }
@@ -321,6 +322,7 @@ admin.post("/brain", async (c) => {
       addresses,
       firstContact: body.firstContact === true,
       voice: body.voice === true,
+      forwarded: body.forwarded === true,
       now: Date.now(),
     },
     {

@@ -4,6 +4,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import {
   CoinGeckoError,
+  SOL_MINT,
   type CoinGeckoClient,
   type SearchCoin,
   type Source,
@@ -21,6 +22,8 @@ import { log } from "../lib/logger";
 import { isValidSolanaAddress } from "../lib/solana";
 import type { ConnectLink } from "../actions/connect";
 import { fetchPortfolio } from "../tools/portfolio";
+import { checkTokenSafety, tokensBySymbol } from "../safety/check";
+import { formatAge } from "../safety/verdict";
 
 export interface ToolContext {
   cg: CoinGeckoClient;
@@ -67,7 +70,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "resolve_token",
     description:
-      "Lists the coins and Solana tokens that match a name or ticker, so you can tell which one the user means (many tokens copy famous names). Call when a name is ambiguous or the user asks which token is the real one.",
+      "Finds the Solana token address for a name or ticker, with the tokens that copy it. Call before check_token_safety when the user gives a name instead of an address. If needsChoice is true, ask the user which one they mean.",
     input_schema: {
       type: "object",
       properties: { query: QUERY },
@@ -78,11 +81,11 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "check_token_safety",
     description:
-      "Scam check for a Solana token: green / yellow / red verdict with reasons (freeze/mint authority, liquidity, top holders, age). Call when the user asks if a coin is safe or a scam.",
+      "Scam check for a Solana token: a green / yellow / red verdict worked out by fixed rules, with reasons and numbers (mint/freeze authority, liquidity, top holders, age, trading). Call when the user asks if a coin is safe or a scam, or forwards a message with a token address. Needs the token address: use resolve_token first for a name.",
     input_schema: {
       type: "object",
       properties: {
-        mint: { type: "string", description: "Solana token address (mint)." },
+        mint: { type: "string", description: "Solana token address (mint), exactly as found." },
       },
       required: ["mint"],
       additionalProperties: false,
@@ -150,7 +153,6 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
 ].map((t) => ({ ...t, strict: true }) as Anthropic.Beta.BetaTool);
 
 const COMING_SOON: Record<string, string> = {
-  check_token_safety: "The full scam check is still being built (coming soon).",
   prepare_swap: "Safe swaps are still being built (coming soon).",
 };
 
@@ -165,6 +167,8 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
         return await getPrice(ctx, str(args.query));
       case "resolve_token":
         return await resolveToken(ctx, str(args.query));
+      case "check_token_safety":
+        return await tokenSafety(ctx, str(args.mint));
       case "get_wallet_portfolio":
         return await walletPortfolio(ctx, args.wallet);
       case "save_wallet":
@@ -292,26 +296,154 @@ async function getPrice({ cg }: ToolContext, query: string): Promise<ToolResult>
 
 async function resolveToken({ cg }: ToolContext, query: string): Promise<ToolResult> {
   if (!query) return badQuery();
-  const [found, rate] = await Promise.all([cg.searchTokens(query), cg.getNgnRate()]);
+  if (isValidSolanaAddress(query)) {
+    return {
+      ok: true,
+      data: {
+        candidates: [{ address: query }],
+        needsChoice: false,
+        message: "This is already a token address: use it directly.",
+      },
+      sources: [],
+    };
+  }
+  const [found, rate] = await Promise.all([
+    cg.searchTokens(query),
+    cg.getNgnRate().catch(() => null), // without a rate, money is shown in dollars only
+  ]);
+  const sources: Source[] = [found.source, ...(rate ? [rate.source] : [])];
+  const q = query.toLowerCase();
+
+  // The real coin, when CoinGecko lists one with this exact ticker or name on Solana.
+  const listed = found.data.coins
+    .filter((c) => c.symbol.toLowerCase() === q || c.name.toLowerCase() === q)
+    .sort((a, b) => (a.marketCapRank ?? Infinity) - (b.marketCapRank ?? Infinity))[0];
+  let official: { address: string; coin: SearchCoin } | null = null;
+  if (listed) {
+    if (listed.id === "solana") {
+      official = { address: SOL_MINT, coin: listed };
+    } else {
+      const addr = await cg.getCoinSolanaAddress(listed.id).catch(() => null);
+      if (addr) sources.push(addr.source);
+      if (addr?.data) official = { address: addr.data, coin: listed };
+    }
+  }
+
+  // Solana tokens with this ticker in pools, biggest liquidity first.
+  const symbol = official?.coin.symbol ?? query;
+  const bySymbol = tokensBySymbol(found.data.pools, symbol);
+  const ages = new Map<string, number>();
+  for (const p of found.data.pools) {
+    const t = p.createdAt ? Date.parse(p.createdAt) : NaN;
+    for (const a of [p.baseTokenAddress, p.quoteTokenAddress]) {
+      if (a && bySymbol.has(a) && Number.isFinite(t)) ages.set(a, Math.min(ages.get(a) ?? t, t));
+    }
+  }
+  const money = (usd: number) =>
+    rate
+      ? `${formatNairaCompact(usd * rate.data)} (${formatUsdCompact(usd)})`
+      : formatUsdCompact(usd);
+  const others = [...bySymbol]
+    .filter(([address]) => address !== official?.address)
+    .sort(([, a], [, b]) => b - a)
+    .map(([address, usd]) => ({
+      symbol: symbol.toUpperCase(),
+      address,
+      liquidity: money(usd),
+      age: ages.has(address) ? formatAge((Date.now() - ages.get(address)!) / 3_600_000) : null,
+      listedOnCoinGecko: false,
+    }));
+  const candidates = [
+    ...(official
+      ? [
+          {
+            name: official.coin.name,
+            symbol: official.coin.symbol.toUpperCase(),
+            address: official.address,
+            liquidity: bySymbol.has(official.address)
+              ? money(bySymbol.get(official.address)!)
+              : null,
+            age: null,
+            listedOnCoinGecko: true,
+            marketCapRank: official.coin.marketCapRank,
+          },
+        ]
+      : []),
+    ...others,
+  ].slice(0, 3);
+
+  if (!candidates.length) {
+    return {
+      ok: false,
+      error: "not_found",
+      message: "No Solana token with this name or ticker. Ask the user for the token address.",
+      data: { otherCoins: found.data.coins.slice(0, 3).map((c) => `${c.name} (${c.symbol})`) },
+      sources,
+    };
+  }
+  // A coin CoinGecko lists under this name, but not on Solana (e.g. PEPE on Ethereum): every
+  // Solana token with the name may be a copy, even a single one.
+  const listedElsewhere = Boolean(listed) && !official;
+  const copycats = listedElsewhere || others.length > (official ? 0 : 1);
+  const needsChoice = listedElsewhere || (!official && candidates.length > 1);
   return {
     ok: true,
     data: {
-      listedCoins: found.data.coins.slice(0, 5).map((c) => ({
-        name: c.name,
-        symbol: c.symbol.toUpperCase(),
-        marketCapRank: c.marketCapRank,
-      })),
-      solanaPools: found.data.pools.slice(0, 5).map((p) => ({
-        name: p.name,
-        tokenAddress: p.baseTokenAddress,
-        liquidity:
-          p.reserveUsd != null
-            ? `${formatNairaCompact(p.reserveUsd * rate.data)} (${formatUsdCompact(p.reserveUsd)})`
-            : null,
-        createdAt: p.createdAt,
-      })),
+      candidates,
+      copycats,
+      needsChoice,
+      message: listedElsewhere
+        ? "This name is listed on CoinGecko, but no official Solana token was confirmed. These Solana tokens use the name: ask which one the user means, or for the address. Warn that scammers copy names."
+        : needsChoice
+          ? "Several tokens use this name. Show the user these options (liquidity, age) and ask which one they mean, or ask for the address. Warn that scammers copy names."
+          : official && copycats
+            ? "The first candidate is the coin CoinGecko lists; the others copy its name."
+            : undefined,
     },
-    sources: [found.source, rate.source],
+    sources,
+  };
+}
+
+async function tokenSafety(ctx: ToolContext, mint: string): Promise<ToolResult> {
+  if (!isValidSolanaAddress(mint)) {
+    return {
+      ok: false,
+      error: "bad_input",
+      message: "Needs a Solana token address. Use resolve_token first to find it from a name.",
+      sources: [],
+    };
+  }
+  if (ctx.helius) {
+    // A wallet or pool address isn't a token: say so instead of checking nonsense.
+    const kind = await ctx.helius.getAccountKind(mint).catch(() => null);
+    if (kind && kind !== "token_mint") {
+      return {
+        ok: false,
+        error: "not_a_token",
+        message:
+          kind === "empty"
+            ? "Nothing exists at this address on Solana: it isn't a token. Ask the user to copy it again."
+            : "This address is not a token (it is a wallet, account or program). Ask for the token's address.",
+        sources: [],
+      };
+    }
+  }
+  const report = await checkTokenSafety(mint, { cg: ctx.cg, helius: ctx.helius });
+  return {
+    ok: true,
+    data: {
+      verdict: report.verdict,
+      token: report.token,
+      reasons: report.reasons.map(({ code, severity, value, meaning }) => ({
+        code,
+        severity,
+        value,
+        meaning,
+      })),
+      checkedOnSolana: report.checkedOnSolana,
+      rule: "The verdict is fixed by Sabi's rules: report it exactly, never upgrade or downgrade it.",
+    },
+    sources: report.sources,
   };
 }
 

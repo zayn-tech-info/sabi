@@ -21,6 +21,8 @@ export interface InboundMessage {
   replyId?: string;
   /** The original WhatsApp message type (e.g. "image", "sticker") when kind is "unsupported". */
   rawType?: string;
+  /** Forwarded from another chat (WhatsApp's "Forwarded" label): someone else wrote it. */
+  forwarded?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -66,7 +68,10 @@ function parseMessage(m: unknown): InboundMessage | null {
   const type = str(m.type);
   if (!waMessageId || !from || !type) return null;
   const timestamp = Number(str(m.timestamp) ?? m.timestamp) || 0;
-  const base = { waMessageId, from, timestamp };
+  // context.forwarded / frequently_forwarded: shown as "Forwarded" in WhatsApp.
+  const ctx = isObj(m.context) ? m.context : null;
+  const forwarded = ctx?.forwarded === true || ctx?.frequently_forwarded === true;
+  const base = { waMessageId, from, timestamp, ...(forwarded ? { forwarded } : {}) };
 
   if (type === "text" && isObj(m.text)) {
     return { ...base, kind: "text", text: str(m.text.body) ?? "" };
