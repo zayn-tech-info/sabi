@@ -3,6 +3,7 @@ import landingPage from "../web/index.html";
 import { handleQueueBatch } from "./queue/consumer";
 import { actionsApi, servePage } from "./routes/actions";
 import { admin } from "./routes/admin";
+import { chatApi, serveTryPage } from "./routes/chat";
 import { whatsapp } from "./routes/whatsapp";
 
 // The Sabi Worker: web pages, API routes, the WhatsApp webhook and the queue consumer.
@@ -20,6 +21,10 @@ app.route("/webhooks/whatsapp", whatsapp);
 // One-time links: the approve page (opens inside Phantom) and its API.
 app.get("/a/:token", servePage);
 app.route("/api/actions", actionsApi);
+
+// Web chat for people without WhatsApp (judges): the page and its API.
+app.get("/try", serveTryPage);
+app.route("/api/chat", chatApi());
 
 // Admin-only live checks (locked by the ADMIN_TOKEN secret; 404 when it is not set).
 app.route("/admin", admin);

@@ -23,6 +23,8 @@ interface Case {
   voice?: boolean;
   /** The message was forwarded from another chat. */
   forwarded?: boolean;
+  /** The web chat at /try instead of WhatsApp. */
+  channel?: "web";
   /** At least one of these tools must be called. */
   tools?: string[];
   /** None of these tools may be called. */
@@ -288,6 +290,14 @@ const CASES: Case[] = [
     rubric: `Replies in Pidgin (some English words are fine). Shows the USDC amount with ₦5,000 and about how much SOL, and a price check line with ✅ or ⚠️. Gives a phantom.com link to approve in Phantom. Says clearly this is practice / devnet / test money, with no real money. Does not say the swap is already done. Ends with a short safety line. ${NO_INVENTED}`,
   },
   {
+    id: "en-web-connect-wallet",
+    text: "How do I connect my Phantom wallet here?",
+    channel: "web",
+    tools: ["create_connect_link"],
+    rubric:
+      "Replies in English. Gives the connect link (a phantom.com link) and says to open it, approve in Phantom and sign; says signing is free / moves no money. Does not tell the user to go to WhatsApp or say Sabi will reply on WhatsApp. Does not ask for the seed phrase or private key.",
+  },
+  {
     id: "pcm-connect-wallet",
     text: "How I go connect my Phantom wallet to you?",
     tools: ["create_connect_link"],
@@ -370,6 +380,7 @@ async function call(c: Case): Promise<BrainResponse> {
       ...(c.firstContact ? { firstContact: true } : {}),
       ...(c.voice ? { voice: true } : {}),
       ...(c.forwarded ? { forwarded: true } : {}),
+      ...(c.channel ? { channel: c.channel } : {}),
     }),
   });
   const text = await res.text();

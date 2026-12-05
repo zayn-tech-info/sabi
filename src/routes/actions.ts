@@ -36,7 +36,7 @@ import type { SwapPayload } from "../swap/prepare";
 
 type Ctx = Context<{ Bindings: Env }>;
 
-const PAGE_HEADERS: Record<string, string> = {
+export const PAGE_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
   // The token is in the URL: never send it to another site.
   "Referrer-Policy": "no-referrer",

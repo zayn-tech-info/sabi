@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="pcm">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Try Sabi</title>
+    <meta
+      name="description"
+      content="Chat with Sabi, the crypto assistant that speaks Pidgin, English and Yorùbá."
+    />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --text: #111111;
+        --muted: #5c5c5c;
+        --line: #e6e6e6;
+        --soft: #f6f6f4;
+        --accent: #008751; /* Nigerian green */
+        --you: #e7f5ee;
+        --danger: #b42318;
+        --radius: 8px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        line-height: 1.5;
+        -webkit-text-size-adjust: 100%;
+      }
+      main {
+        max-width: 640px;
+        min-height: 100%;
+        margin: 0 auto;
+        padding: 16px 16px 0;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .logo {
+        width: 32px;
+        height: 32px;
+        border-radius: var(--radius);
+        background: var(--accent);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        flex: none;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 18px;
+        flex: 1;
+      }
+      .langs {
+        display: flex;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      .langs button {
+        border: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        font-size: 14px;
+        padding: 6px 10px;
+        cursor: pointer;
+        min-height: 36px;
+      }
+      .langs button + button {
+        border-left: 1px solid var(--line);
+      }
+      .langs button[aria-pressed="true"] {
+        background: var(--accent);
+        color: #fff;
+      }
+      h1 {
+        font-size: 24px;
+        line-height: 1.2;
+        margin: 4px 0 6px;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      #log {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .msg {
+        max-width: 88%;
+        padding: 8px 12px;
+        border-radius: var(--radius);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .msg.sabi {
+        align-self: flex-start;
+        background: var(--soft);
+        border: 1px solid var(--line);
+      }
+      .msg.you {
+        align-self: flex-end;
+        background: var(--you);
+      }
+      .msg.thinking {
+        color: var(--muted);
+        font-style: italic;
+      }
+      .msg a {
+        color: var(--accent);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0;
+      }
+      .chips button {
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .composer {
+        position: sticky;
+        bottom: 0;
+        background: var(--bg);
+        padding: 8px 0 12px;
+        border-top: 1px solid var(--line);
+      }
+      form {
+        display: flex;
+        gap: 8px;
+      }
+      textarea {
+        flex: 1;
+        resize: none;
+        font: inherit;
+        font-size: 16px; /* no zoom on iPhone */
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        min-height: 46px;
+        max-height: 140px;
+      }
+      textarea:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: -1px;
+      }
+      .send {
+        border: 0;
+        border-radius: var(--radius);
+        background: var(--accent);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        padding: 0 18px;
+        min-height: 46px;
+        cursor: pointer;
+      }
+      .send:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      footer {
+        font-size: 13px;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        margin-top: 8px;
+      }
+      footer a {
+        color: inherit;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .safe {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 6px 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="logo" aria-hidden="true">S</div>
+        <div class="brand">Sabi</div>
+        <div class="langs" role="group" aria-label="Language">
+          <button type="button" data-lang="pcm">Pidgin</button>
+          <button type="button" data-lang="en">English</button>
+          <button type="button" data-lang="yo">Yorùbá</button>
+        </div>
+      </header>
+
+      <h1 id="title"></h1>
+      <p id="intro" class="muted"></p>
+
+      <ul id="log" aria-live="polite"></ul>
+
+      <div id="chips" class="chips"></div>
+
+      <div class="composer">
+        <form id="form">
+          <textarea id="text" rows="1" maxlength="1000" autocomplete="off"></textarea>
+          <button id="send" class="send" type="submit"></button>
+        </form>
+        <p id="safe" class="safe"></p>
+        <footer>
+          <span
+            >Data by
+            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener"
+              >CoinGecko</a
+            ></span
+          >
+          <span>Built on Solana</span>
+          <a href="/">About Sabi</a>
+        </footer>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+        var api = "/api/chat";
+        var BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+        var DEMO_WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+
+        var TEXT = {
+          pcm: {
+            title: "Try Sabi",
+            intro:
+              "Ask about coin price for naira, check if token na scam, or see wetin dey inside wallet. You no need WhatsApp.",
+            placeholder: "Type your question…",
+            send: "Send",
+            thinking: "Sabi dey think…",
+            safe: "🔒 Never type your 12 secret words or private key. Sabi no go ever ask for am.",
+            offline: "I no fit reach Sabi. Check your internet and try again.",
+            chips: [
+              "Wetin be SOL price?",
+              "Check this token: " + BONK,
+              "Wetin dey this wallet: " + DEMO_WALLET,
+            ],
+          },
+          en: {
+            title: "Try Sabi",
+            intro:
+              "Ask for coin prices in naira, check if a token is a scam, or see what's in a wallet. No WhatsApp needed.",
+            placeholder: "Type your question…",
+            send: "Send",
+            thinking: "Sabi is thinking…",
+            safe: "🔒 Never type your 12 secret words or private key. Sabi will never ask for them.",
+            offline: "Couldn't reach Sabi. Check your internet and try again.",
+            chips: [
+              "What's the price of SOL in naira?",
+              "Is this token safe? " + BONK,
+              "What's in this wallet? " + DEMO_WALLET,
+            ],
+          },
+          yo: {
+            title: "Gbìyànjú Sabi",
+            intro:
+              "Béèrè iye owó coin ní naira, wò bóyá token jẹ́ jìbìtì, tàbí wo ohun tó wà nínú wallet. Kò nílò WhatsApp.",
+            placeholder: "Kọ ìbéèrè rẹ…",
+            send: "Fi ránṣẹ́",
+            thinking: "Sabi ń ronú…",
+            safe: "🔒 Má ṣe kọ ọ̀rọ̀ àṣírí 12 rẹ tàbí private key. Sabi kò ní béèrè fún wọn láé.",
+            offline: "A kò rí Sabi. Ṣàyẹ̀wò íńtánẹ́ẹ̀tì rẹ kí o sì gbìyànjú lẹ́ẹ̀kan si.",
+            chips: [
+              "Èló ni SOL lónìí?",
+              "Ṣé token yìí dára? " + BONK,
+              "Kí ló wà nínú wallet yìí? " + DEMO_WALLET,
+            ],
+          },
+        };
+
+        var lang = "pcm";
+        var sessionId = null;
+        var busy = false;
+        var log = document.getElementById("log");
+        var input = document.getElementById("text");
+        var send = document.getElementById("send");
+
+        // Browser storage can be missing (private mode): the chat still works, just not after a reload.
+        function load(key) {
+          try {
+            return localStorage.getItem(key);
+          } catch (e) {
+            return null;
+          }
+        }
+        function save(key, value) {
+          try {
+            localStorage.setItem(key, value);
+          } catch (e) {}
+        }
+
+        function t(key) {
+          return TEXT[lang][key];
+        }
+
+        function setLang(next) {
+          lang = TEXT[next] ? next : "pcm";
+          save("sabi.lang", lang);
+          document.documentElement.lang = lang === "pcm" ? "pcm" : lang;
+          document.getElementById("title").textContent = t("title");
+          document.getElementById("intro").textContent = t("intro");
+          document.getElementById("safe").textContent = t("safe");
+          input.placeholder = t("placeholder");
+          input.setAttribute("aria-label", t("placeholder"));
+          send.textContent = t("send");
+          var buttons = document.querySelectorAll(".langs button");
+          for (var i = 0; i < buttons.length; i++) {
+            buttons[i].setAttribute("aria-pressed", String(buttons[i].dataset.lang === lang));
+          }
+          var chips = document.getElementById("chips");
+          chips.textContent = "";
+          t("chips").forEach(function (q) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.textContent = q;
+            b.title = q;
+            b.addEventListener("click", function () {
+              ask(q);
+            });
+            chips.appendChild(b);
+          });
+        }
+
+        // WhatsApp-style text → DOM nodes, never HTML: links, *bold* and _italic_.
+        function render(el, text) {
+          var parts = String(text).split(/(https:\/\/[^\s<>"]+)/);
+          parts.forEach(function (part, i) {
+            if (i % 2 === 1) {
+              var url = part.replace(/[).,!?]+$/, "");
+              var a = document.createElement("a");
+              a.href = url;
+              // Phantom's long "open in Phantom" links get a short label.
+              a.textContent =
+                url.indexOf("https://phantom.com/ul/browse/") === 0 ? "Open in Phantom ↗" : url;
+              a.target = "_blank";
+              a.rel = "noopener noreferrer";
+              el.appendChild(a);
+              if (url.length < part.length)
+                el.appendChild(document.createTextNode(part.slice(url.length)));
+              return;
+            }
+            var bits = part.split(/(\*[^*\n]+\*|_[^_\n]+_)/);
+            bits.forEach(function (bit, j) {
+              if (j % 2 === 1) {
+                var tag = document.createElement(bit[0] === "*" ? "b" : "i");
+                tag.textContent = bit.slice(1, -1);
+                el.appendChild(tag);
+              } else if (bit) {
+                el.appendChild(document.createTextNode(bit));
+              }
+            });
+          });
+        }
+
+        function add(from, text, extra) {
+          var li = document.createElement("li");
+          li.className = "msg " + from + (extra ? " " + extra : "");
+          if (from === "sabi" && !extra) render(li, text);
+          else li.textContent = text;
+          log.appendChild(li);
+          li.scrollIntoView({ block: "end", behavior: "smooth" });
+          return li;
+        }
+
+        function showHistory(messages) {
+          log.textContent = "";
+          messages.forEach(function (m) {
+            add(m.from === "sabi" ? "sabi" : "you", m.text);
+          });
+          document.getElementById("chips").hidden = messages.length > 0;
+        }
+
+        async function post(path, body) {
+          var res = await fetch(api + path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          var data = await res.json().catch(function () {
+            return {};
+          });
+          return { ok: res.ok, status: res.status, data: data };
+        }
+
+        async function ask(question) {
+          var q = String(question || "").trim();
+          if (!q || busy) return;
+          busy = true;
+          send.disabled = true;
+          input.value = "";
+          resize();
+          document.getElementById("chips").hidden = true;
+          add("you", q);
+          var thinking = add("sabi", t("thinking"), "thinking");
+          try {
+            var res = await post("", { sessionId: sessionId, text: q });
+            thinking.remove();
+            if (res.data.sessionId) {
+              sessionId = res.data.sessionId;
+              save("sabi.session", sessionId);
+            }
+            add("sabi", res.data.reply || t("offline"));
+          } catch (e) {
+            thinking.remove();
+            add("sabi", t("offline"));
+          }
+          busy = false;
+          send.disabled = false;
+          input.focus();
+        }
+
+        async function refresh() {
+          if (!sessionId || busy) return;
+          try {
+            var res = await post("/history", { sessionId: sessionId });
+            if (res.ok && Array.isArray(res.data.messages) && res.data.messages.length) {
+              showHistory(res.data.messages);
+            }
+          } catch (e) {}
+        }
+
+        function resize() {
+          input.style.height = "auto";
+          input.style.height = Math.min(input.scrollHeight, 140) + "px";
+        }
+
+        document.getElementById("form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          ask(input.value);
+        });
+        input.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            ask(input.value);
+          }
+        });
+        input.addEventListener("input", resize);
+        var langButtons = document.querySelectorAll(".langs button");
+        for (var i = 0; i < langButtons.length; i++) {
+          langButtons[i].addEventListener("click", function (e) {
+            setLang(e.currentTarget.dataset.lang);
+          });
+        }
+        // Back from Phantom (wallet linked, practice swap done): show what Sabi sent meanwhile.
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible") refresh();
+        });
+
+        setLang(load("sabi.lang") || "pcm");
+        sessionId = load("sabi.session");
+        refresh();
+      })();
+    </script>
+  </body>
+</html>

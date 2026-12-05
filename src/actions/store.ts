@@ -130,7 +130,9 @@ export function connectMessage(opts: {
   return [
     "Sabi wallet link",
     "",
-    `Sign to link this wallet to your Sabi WhatsApp (…${opts.phoneLast4}).`,
+    opts.phoneLast4
+      ? `Sign to link this wallet to your Sabi WhatsApp (…${opts.phoneLast4}).`
+      : "Sign to link this wallet to your Sabi web chat.",
     "This is free and does not move any money.",
     "",
     `Site: ${opts.host}`,

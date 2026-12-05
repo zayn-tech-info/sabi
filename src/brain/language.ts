@@ -9,7 +9,7 @@ import type { Language } from "./prompt";
 const LANGUAGES: Language[] = ["pcm", "en", "yo"];
 
 const SYSTEM = `Classify the language of a WhatsApp message from a Nigerian user.
-- pcm: Nigerian Pidgin (e.g. "wetin", "dey", "abeg", "na", "una", "how far"). Pidgin often uses English words with Pidgin grammar: "How I go connect am?", "I never get wallet", "Make I send am?", "I no fit find am", "E don cost" are all Pidgin, even without slang words.
+- pcm: Nigerian Pidgin (e.g. "wetin", "dey", "abeg", "na", "una", "how far"). Pidgin often uses English words with Pidgin grammar: "How I go connect am?", "I never get wallet", "Make I send am?", "I no fit find am", "E don cost" are all Pidgin, even without slang words. "be" used for "is" ("How much be SOL?", "Which one be the real one?") and "for" used for "in" or "at" ("price for naira", "e dey for market") are Pidgin grammar too.
 - en: standard English
 - yo: Yoruba
 If the message mixes languages, pick the one most of it is written in. Forwarded or pasted text (a group message, a coin promo, an address) is not the user's own words: judge by what the user wrote themselves, and use the forwarded text only if the user wrote almost nothing. Words like "nko", "abi", "sha", "o" and "ehn" are common in Pidgin too, not only in Yoruba.
