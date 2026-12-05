@@ -222,6 +222,8 @@ actionsApi.post("/:token/build", async (c) => {
   if (!saved) return c.json({ error: "used" }, 409);
   return c.json({
     message: res.message,
+    /** The whole unsigned transaction (base64), for wallets that sign transaction bytes. */
+    transaction: res.payload.built?.transaction ?? null,
     mode: req.payload.mode,
     priceCheck: res.priceCheck,
     getAbout: res.getAbout,
@@ -292,6 +294,42 @@ actionsApi.post("/:token/submit", async (c) => {
     },
     result.status === "failed" ? 502 : 200,
   );
+});
+
+/**
+ * POST /api/actions/:token/client-log — the page reports a Phantom error (step, error name/code,
+ * message, shape of an odd answer) so a failed approval can be understood. Nothing is stored.
+ */
+actionsApi.post("/:token/client-log", async (c) => {
+  const raw = await c.req.text();
+  if (raw.length > 1024) return c.json({ error: "too_large" }, 413);
+  const lookup = await getAction(c.env.DB, c.req.param("token"), Date.now());
+  if (!lookup.ok) return lookupError(c, lookup);
+  let body: Record<string, unknown> = {};
+  try {
+    body = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: "bad_request" }, 400);
+  }
+  const field = (k: string) =>
+    typeof body[k] === "string"
+      ? (body[k] as string)
+          .replace(/[^\x20-\x7e]/g, "?")
+          // Never log a link token (e.g. inside a page URL in an error message).
+          .replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]")
+          .slice(0, 200)
+      : "";
+  log.warn("approve_page_error", {
+    action: lookup.action.id,
+    kind: lookup.action.kind,
+    stage: field("stage"),
+    name: field("name"),
+    code: field("code"),
+    message: field("message"),
+    shape: field("shape"),
+    wallet: field("wallet"),
+  });
+  return c.json({ ok: true });
 });
 
 /** Runs work after the response when the runtime allows it (without one, e.g. in tests, waits). */

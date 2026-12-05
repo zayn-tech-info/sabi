@@ -500,6 +500,70 @@
           return new Uint8Array(bytes.reverse());
         }
 
+        // Wallet Standard (github.com/wallet-standard): the API Solana wallets share. Phantom
+        // registers itself here; its solana:signTransaction takes and returns raw bytes.
+        var standardWallets = [];
+        (function listenForWallets() {
+          var api = {
+            register: function () {
+              for (var i = 0; i < arguments.length; i++) standardWallets.push(arguments[i]);
+              return function () {};
+            },
+          };
+          window.addEventListener("wallet-standard:register-wallet", function (e) {
+            try {
+              e.detail(api);
+            } catch (err) {}
+          });
+          try {
+            window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: api }));
+          } catch (err) {}
+        })();
+
+        function standardPhantom() {
+          for (var i = 0; i < standardWallets.length; i++) {
+            var w = standardWallets[i];
+            if (
+              w &&
+              /phantom/i.test(String(w.name)) &&
+              w.features &&
+              w.features["standard:connect"] &&
+              w.features["solana:signTransaction"]
+            ) {
+              return w;
+            }
+          }
+          return null;
+        }
+
+        function fromBase64(str) {
+          var bin = atob(str);
+          var out = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return out;
+        }
+
+        // Tells Sabi what went wrong in Phantom (no secrets: just the step and the error).
+        function report(stage, e, extra) {
+          var info = {
+            stage: stage,
+            name: e && e.name ? String(e.name) : "",
+            code: e && e.code !== undefined ? String(e.code) : "",
+            message:
+              e && e.message ? String(e.message).slice(0, 200) : String(e || "").slice(0, 200),
+            shape: extra || "",
+            wallet: standardPhantom() ? "standard" : "legacy",
+          };
+          post("/client-log", info).catch(function () {});
+          return info.code || info.name || stage;
+        }
+
+        function shapeOf(v) {
+          if (v === null || v === undefined) return String(v);
+          if (typeof v !== "object") return typeof v;
+          return (Array.isArray(v) ? "array:" : "object:") + Object.keys(v).slice(0, 6).join(",");
+        }
+
         // Phantom may answer with the signature, or with the whole signed transaction.
         function signedBody(signed, publicKey) {
           var body = { publicKey: publicKey };
@@ -508,7 +572,15 @@
             body.signedTransaction = toBase64(new Uint8Array(signed.serialize()));
             return body;
           }
-          var value = signed && signed.signature !== undefined ? signed.signature : signed;
+          var value = signed;
+          if (signed && typeof signed === "object" && !signed.length) {
+            value =
+              signed.signedTransaction !== undefined
+                ? signed.signedTransaction
+                : signed.signature !== undefined
+                  ? signed.signature
+                  : signed.transaction;
+          }
           if (typeof value === "string") bytes = base58Decode(value);
           else if (value && value.length !== undefined) bytes = new Uint8Array(value);
           if (!bytes) return null;
@@ -554,9 +626,21 @@
           button.disabled = true;
           button.textContent = "Waiting for Phantom…";
           var submitted = false;
+          var stage = "connect";
+          var std = standardPhantom();
+          var account = null;
           try {
-            var conn = await p.connect();
-            var publicKey = conn.publicKey.toString();
+            var publicKey;
+            if (std) {
+              var connected = await std.features["standard:connect"].connect();
+              account =
+                (connected && connected.accounts && connected.accounts[0]) || std.accounts[0];
+              publicKey = account.address;
+            } else {
+              var conn = await p.connect();
+              publicKey = conn.publicKey.toString();
+            }
+            stage = "build";
             button.textContent = "Getting a fresh price…";
             var built = await post("/build", { publicKey: publicKey });
             if (!built.ok) {
@@ -574,14 +658,35 @@
               text("s-get", built.data.getAbout);
               text("s-price", built.data.priceCheck);
               button.textContent = "Approve in Phantom…";
-              var signed = await p.request({
-                method: "signTransaction",
-                params: { message: built.data.message },
-              });
-              var body = signedBody(signed, publicKey);
-              if (!body) {
-                notice("Phantom didn't finish. Please try again.", "swap-notice");
+              stage = "sign";
+              var body;
+              if (std && account && built.data.transaction) {
+                var out = await std.features["solana:signTransaction"].signTransaction({
+                  account: account,
+                  transaction: fromBase64(built.data.transaction),
+                  chain: mode === "live" ? "solana:mainnet" : "solana:devnet",
+                });
+                var first = Array.isArray(out) ? out[0] : out;
+                body =
+                  first && first.signedTransaction
+                    ? {
+                        publicKey: publicKey,
+                        signedTransaction: toBase64(new Uint8Array(first.signedTransaction)),
+                      }
+                    : null;
+                if (!body) report("sign_result", null, shapeOf(first));
               } else {
+                var signed = await p.request({
+                  method: "signTransaction",
+                  params: { message: built.data.message },
+                });
+                body = signedBody(signed, publicKey);
+                if (!body) report("sign_result", null, shapeOf(signed));
+              }
+              if (!body) {
+                notice("Phantom didn't finish. Please try again. (code: result)", "swap-notice");
+              } else {
+                stage = "submit";
                 button.textContent = "Sending…";
                 submitted = true;
                 var res = await post("/submit", body);
@@ -611,10 +716,14 @@
               );
               document.getElementById("swap-done-icon").textContent = "⏳";
               return show("swap-done");
-            } else if (e instanceof TypeError) {
+            } else if (e instanceof TypeError && stage !== "sign" && stage !== "connect") {
               return fail("network");
             } else {
-              notice("Phantom didn't finish. Please try again.", "swap-notice");
+              var why = report(stage, e);
+              notice(
+                "Phantom didn't finish. Please try again. (code: " + stage + "/" + why + ")",
+                "swap-notice",
+              );
             }
           }
           button.disabled = false;

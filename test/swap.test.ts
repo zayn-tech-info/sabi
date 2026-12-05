@@ -550,10 +550,19 @@ describe("swap approve API (practice on devnet)", () => {
 
     const built = await post(`/api/actions/${token}/build`, { publicKey: w.address });
     expect(built.status).toBe(200);
-    const b = (await built.json()) as { message: string; priceCheck: string; mode: string };
+    const b = (await built.json()) as {
+      message: string;
+      transaction: string;
+      priceCheck: string;
+      mode: string;
+    };
     expect(b).toMatchObject({ mode: "practice", priceCheck: "✅ fair (0.2% from market)" });
     const message = base58Decode(b.message)!;
     expect(readMessage(message).accountKeys[0]).toBe(w.address);
+    // The whole unsigned transaction too, for wallets that sign transaction bytes.
+    const unsigned = parseTransaction(Uint8Array.from(atob(b.transaction), (c) => c.charCodeAt(0)));
+    expect(unsigned.message).toEqual(message);
+    expect(unsigned.signatures[0]).toEqual(new Uint8Array(64));
     expect(apis.orders[0]!.get("taker")).toBeNull(); // practice: a quote only
 
     const signature = await w.sign(message);
@@ -767,5 +776,28 @@ describe("swap result messages", () => {
     expect(
       swapResultText(p, { status: "timeout", signature: "SIG", outRaw: null }, "yo"),
     ).toContain("⏳");
+  });
+});
+
+describe("approve page error reports", () => {
+  it("logs what went wrong in Phantom, without link tokens, and only for real links", async () => {
+    const w = await makeWallet();
+    const { token } = await swapLink(w.address);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await post(`/api/actions/${token}/client-log`, {
+      stage: "sign",
+      name: "Error",
+      code: "-32601",
+      message: `Method not found at ${BASE}/a/${token}`,
+      shape: "",
+    });
+    expect(res.status).toBe(200);
+    const logged = warn.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(logged).toContain("approve_page_error");
+    expect(logged).toContain("-32601");
+    expect(logged).not.toContain(token);
+    expect(
+      (await post(`/api/actions/${"x".repeat(43)}/client-log`, { stage: "sign" })).status,
+    ).toBe(404);
   });
 });
