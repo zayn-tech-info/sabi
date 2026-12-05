@@ -28,6 +28,14 @@ export class WhatsAppError extends Error {
   get retryable(): boolean {
     return this.status === 0 || this.status === 429 || this.status >= 500;
   }
+
+  /**
+   * Error 131047 "Re-engagement message": the user's last message is more than 24 hours old, so
+   * only an approved template can be sent. Trying again won't help.
+   */
+  get outsideWindow(): boolean {
+    return this.code === 131047;
+  }
 }
 
 export function whatsAppConfigFromEnv(env: Env): WhatsAppConfig {

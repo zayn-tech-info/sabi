@@ -1,10 +1,11 @@
 import { asLanguage, respond, type RespondArgs } from "../brain/respond";
-import type { Language } from "../brain/prompt";
+import { FALLBACK_REPLY, type Language } from "../brain/prompt";
 import { WhatsAppClient, WhatsAppError, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { ConfigError, getConfig } from "../lib/config";
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
+import { secretWarning, slowDownReply, unsupportedReply } from "../lib/replies";
 import { containsSecret, redactSecrets } from "../lib/secrets";
 import { NOT_HEARD_REPLY, VoiceError, transcribeVoiceNote } from "../voice/transcribe";
 import type { InboundJob } from "./types";
@@ -15,22 +16,10 @@ export type Answerer = (
   args: RespondArgs,
 ) => Promise<{ text: string; outcome?: string; toolCalls?: { name: string }[]; rounds?: number }>;
 
-/** Stickers, images, locations and other things Sabi can't read. */
-export const UNSUPPORTED_REPLY =
-  "I fit only read text messages and voice notes for now 🙏 Ask me about your wallet, coin prices, or if a coin na scam.";
-
-/** Sent when someone pastes a seed phrase or private key. Sabi never stores it. */
-export const SECRET_WARNING =
-  "⚠️ Abeg STOP! Never send your 12 secret words or private key to anybody, not even Sabi. " +
-  "I no save am, I don hide am.\n\n" +
-  "Anybody wey get those words fit take all your money. To be safe, open Phantom, " +
-  "create a NEW wallet and move your money there now.\n\n" +
-  "Sabi will never ask you for them.";
-
-export function slowDownReply(retryAfterMs: number): string {
-  const minutes = Math.max(1, Math.ceil(retryAfterMs / 60_000));
-  return `Abeg, slow down small 🙏 You don send plenty messages. Try again in ${minutes} min.`;
-}
+/** Pidgin versions of the fixed replies (the default language). */
+export const UNSUPPORTED_REPLY = unsupportedReply("pcm");
+export const SECRET_WARNING = secretWarning("pcm");
+export { slowDownReply };
 
 /** Processes queued WhatsApp messages: rate limit, mark read, reply, store the reply. */
 export async function handleQueueBatch(
@@ -63,6 +52,12 @@ export async function handleQueueBatch(
       else message.ack();
     } catch (err) {
       const retryable = err instanceof WhatsAppError ? err.retryable : true;
+      if (err instanceof WhatsAppError && err.outsideWindow) {
+        // The user's last message is over 24 hours old: WhatsApp only allows templates now.
+        log.warn("wa_outside_window", { attempts: message.attempts });
+        message.ack();
+        continue;
+      }
       log.error("wa_reply_failed", {
         retryable,
         attempts: message.attempts,
@@ -75,8 +70,11 @@ export async function handleQueueBatch(
   }
 }
 
-/** A claim older than this is treated as dead (the fast path was stopped), so the queue answers. */
-export const CLAIM_STALE_MS = 60_000;
+/**
+ * A claim older than this is treated as dead (the fast path was stopped), so the queue answers.
+ * Longer than the slowest turn (55 s brain deadline + voice transcription + sending).
+ */
+export const CLAIM_STALE_MS = 120_000;
 export const BUSY_RETRY_SECONDS = 30;
 
 export type HandleResult = "done" | "busy" | "already_done";
@@ -123,11 +121,8 @@ export async function handleInbound(
     throw err;
   }
   // Already set with the stored reply; this covers paths that end without one (e.g. "blocked").
-  await env.DB.prepare(
-    "UPDATE messages SET done_at = ? WHERE wa_message_id = ? AND done_at IS NULL",
-  )
-    .bind(Date.now(), job.waMessageId)
-    .run();
+  // A failure here is only logged: throwing would make the queue answer (and send) again.
+  await markDone(env, job.waMessageId).catch(() => log.error("mark_done_failed"));
   return "done";
 }
 
@@ -189,18 +184,19 @@ async function processInbound(
     });
   });
 
+  // The user's language for fixed replies (Pidgin until Sabi has seen them write).
+  const lang = (await savedLanguage(env, job.userId)) ?? asLanguage(env.DEFAULT_LANGUAGE) ?? "pcm";
   if (decision === "notice") {
-    await reply(job, env, client, markRead, slowDownReply(retryAfterMs), "rate_limit_notice");
+    await reply(job, env, client, markRead, slowDownReply(retryAfterMs, lang), "rate_limit_notice");
     return;
   }
   if (job.secretWarning) {
-    await reply(job, env, client, markRead, SECRET_WARNING, "secret_warning_sent");
+    await reply(job, env, client, markRead, secretWarning(lang), "secret_warning_sent");
     return;
   }
   let text = job.text?.trim();
   let voice: { sttMs: number; stt: string } | undefined;
   if (job.kind === "audio") {
-    const language = await savedLanguage(env, job.userId);
     try {
       const t = await transcribeVoiceNote(env, client, job);
       text = t.text;
@@ -211,7 +207,6 @@ async function processInbound(
         reason,
         detail: err instanceof VoiceError ? err.detail : undefined,
       });
-      const lang = language ?? asLanguage(env.DEFAULT_LANGUAGE) ?? "pcm";
       await reply(job, env, client, markRead, NOT_HEARD_REPLY[lang], "voice_stt_failed", {
         reason,
       });
@@ -220,7 +215,7 @@ async function processInbound(
     // Someone may read out their secret words: never store them or send them to the brain.
     if (containsSecret(text)) {
       await saveTranscript(env, job, redactSecrets(text));
-      await reply(job, env, client, markRead, SECRET_WARNING, "secret_warning_sent", {
+      await reply(job, env, client, markRead, secretWarning(lang), "secret_warning_sent", {
         voice: true,
       });
       return;
@@ -229,18 +224,30 @@ async function processInbound(
     await saveTranscript(env, job, text);
   }
   if (!text) {
-    await reply(job, env, client, markRead, UNSUPPORTED_REPLY, "unsupported_message");
+    await reply(job, env, client, markRead, unsupportedReply(lang), "unsupported_message");
     return;
   }
 
   const started = Date.now();
-  const res = await answer(env, {
-    userId: job.userId,
-    text,
-    waMessageId: job.waMessageId,
-    ...(voice ? { voice: true } : {}),
-    ...(job.forwarded ? { forwarded: true } : {}),
-  });
+  let res: Awaited<ReturnType<Answerer>>;
+  try {
+    res = await answer(env, {
+      userId: job.userId,
+      text,
+      waMessageId: job.waMessageId,
+      ...(voice ? { voice: true } : {}),
+      ...(job.forwarded ? { forwarded: true } : {}),
+    });
+  } catch (err) {
+    // The brain itself broke (missing key, D1 error…). Never leave the user without a reply, and
+    // don't retry: a retry would likely fail the same way and could cost Claude tokens twice.
+    log.error("answer_failed", { error: err instanceof Error ? err.name : "unknown" });
+    await reply(job, env, client, markRead, FALLBACK_REPLY[lang], "answer_failed", {
+      channel: "whatsapp",
+      ms: Date.now() - started,
+    });
+    return;
+  }
   await reply(job, env, client, markRead, res.text, "reply_sent", {
     outcome: res.outcome,
     tools: res.toolCalls?.map((t) => t.name),
@@ -275,16 +282,33 @@ async function reply(
   eventName: string,
   props?: Record<string, unknown>,
 ): Promise<void> {
-  const [outId] = await Promise.all([client.sendText(job.waId, text), markRead]);
+  // In case Claude ever echoes a seed phrase or private key: it is never sent or stored.
+  const safe = redactSecrets(text);
+  const [outId] = await Promise.all([client.sendText(job.waId, safe), markRead]);
   // Marked done together with storing the reply, so a later delivery never answers it again.
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
-       VALUES (?, ?, ?, 'out', 'text', ?, ?)`,
-    ).bind(crypto.randomUUID(), outId || null, job.userId, text, Date.now()),
-    env.DB.prepare(
-      "UPDATE messages SET done_at = ? WHERE wa_message_id = ? AND done_at IS NULL",
-    ).bind(Date.now(), job.waMessageId),
-  ]);
+  try {
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
+         VALUES (?, ?, ?, 'out', 'text', ?, ?)`,
+      ).bind(crypto.randomUUID(), outId || null, job.userId, safe, Date.now()),
+      env.DB.prepare(
+        "UPDATE messages SET done_at = ? WHERE wa_message_id = ? AND done_at IS NULL",
+      ).bind(Date.now(), job.waMessageId),
+    ]);
+  } catch (err) {
+    // The reply is already on the user's phone: never send it again. Losing it from the history
+    // is the smaller problem. Try once more to mark the message done.
+    log.error("reply_store_failed", { error: err instanceof Error ? err.name : "unknown" });
+    await markDone(env, job.waMessageId).catch(() => {});
+  }
   await trackEvent(env.DB, eventName, { userId: job.userId, ...(props ? { props } : {}) });
+}
+
+async function markDone(env: Env, waMessageId: string): Promise<void> {
+  await env.DB.prepare(
+    "UPDATE messages SET done_at = ? WHERE wa_message_id = ? AND done_at IS NULL",
+  )
+    .bind(Date.now(), waMessageId)
+    .run();
 }

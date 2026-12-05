@@ -41,6 +41,8 @@ export interface SabiConfig {
   voiceReplies: boolean;
   priceGuard: { warnPct: number; blockPct: number };
   rateLimit: { messages: number; windowMs: number };
+  /** Claude tokens (input + output) per user per UTC day. */
+  dailyTokenCap: number;
   whatsapp: { phoneNumberId: string; businessAccountId: string; graphVersion: string };
 }
 
@@ -58,6 +60,7 @@ export function getConfig(env: Env): SabiConfig {
       messages: atLeast(env.RATE_LIMIT_MESSAGES, 1, 20),
       windowMs: atLeast(env.RATE_LIMIT_WINDOW_SEC, 1, 300) * 1000,
     },
+    dailyTokenCap: atLeast(env.DAILY_TOKEN_CAP, 1000, 200_000),
     whatsapp: {
       phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
       businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID,

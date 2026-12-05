@@ -15,6 +15,7 @@ import { jupiterFromEnv } from "../clients/jupiter";
 import { SECRET_WARNING } from "../queue/consumer";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
+import { collectStats } from "../lib/stats";
 import { containsSecret } from "../lib/secrets";
 import { isValidSolanaAddress } from "../lib/solana";
 import { SpekoError, spekoFromEnv } from "../clients/speko";
@@ -54,6 +55,9 @@ interface Check {
 }
 
 /** GET /admin/smoke/helius?wallet=<address>&raw=1 — live Helius checks (read-only, no money moves). */
+/** GET /admin/stats — usage numbers (counts only) for the demo and README: `npm run stats`. */
+admin.get("/stats", async (c) => c.json(await collectStats(c.env.DB)));
+
 admin.get("/smoke/helius", async (c) => {
   const wallet = c.req.query("wallet")?.trim() || SMOKE.wallet;
   if (!isValidSolanaAddress(wallet))

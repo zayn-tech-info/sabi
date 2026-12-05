@@ -3,6 +3,7 @@
 // so later features (voice replies, alerts) know which language to use.
 import type Anthropic from "@anthropic-ai/sdk";
 import { log } from "../lib/logger";
+import { addUsage, type TokenUsage } from "./agent";
 import { FAST_MODEL, textOf } from "./claude";
 import type { Language } from "./prompt";
 
@@ -22,6 +23,8 @@ export async function detectLanguage(
   text: string,
   /** The user's earlier messages, oldest first (context for short follow-ups). */
   earlier: string[] = [],
+  /** Adds this call's tokens (the daily cap counts them too). */
+  usage?: TokenUsage,
 ): Promise<Language | null> {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length < 3) return null;
@@ -50,6 +53,7 @@ export async function detectLanguage(
       // The reply waits for this, so keep it short; on timeout the brain goes without it.
       { timeout: 5_000, maxRetries: 0 },
     );
+    if (usage) addUsage(usage, res.usage);
     if (res.stop_reason !== "end_turn") return null;
     const lang = (JSON.parse(textOf(res.content)) as { language?: string }).language;
     return LANGUAGES.includes(lang as Language) ? (lang as Language) : null;
