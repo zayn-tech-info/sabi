@@ -458,6 +458,7 @@
           build_failed: "Sabi couldn't prepare the swap. Wait a minute and tap Approve again.",
           mode_changed: "This link is no longer valid. Ask Sabi on WhatsApp for a new one.",
           bad_signature: "Phantom's approval didn't match. Please try again.",
+          bad_request: "Phantom's answer wasn't what Sabi expected. Please try again.",
           not_built: "Please tap Approve again.",
         };
 
@@ -500,6 +501,37 @@
           return new Uint8Array(bytes.reverse());
         }
 
+        function base58Encode(input) {
+          var bytes = new Uint8Array(input);
+          var digits = [0];
+          for (var i = 0; i < bytes.length; i++) {
+            var carry = bytes[i];
+            for (var j = 0; j < digits.length; j++) {
+              carry += digits[j] << 8;
+              digits[j] = carry % 58;
+              carry = (carry / 58) | 0;
+            }
+            while (carry > 0) {
+              digits.push(carry % 58);
+              carry = (carry / 58) | 0;
+            }
+          }
+          var out = "";
+          for (var k = 0; k < bytes.length && bytes[k] === 0; k++) out += "1";
+          for (var m = digits.length - 1; m >= 0; m--) out += B58[digits[m]];
+          return out;
+        }
+
+        // A transaction signature from Phantom (bytes or base58 text) as base58 text, or null.
+        function signatureText(v) {
+          if (typeof v === "string") {
+            var b = base58Decode(v);
+            return b && b.length === 64 ? v : null;
+          }
+          if (v && v.length === 64) return base58Encode(v);
+          return null;
+        }
+
         // Wallet Standard (github.com/wallet-standard): the API Solana wallets share. Phantom
         // registers itself here; its solana:signTransaction takes and returns raw bytes.
         var standardWallets = [];
@@ -528,7 +560,7 @@
               /phantom/i.test(String(w.name)) &&
               w.features &&
               w.features["standard:connect"] &&
-              w.features["solana:signTransaction"]
+              (w.features["solana:signAndSendTransaction"] || w.features["solana:signTransaction"])
             ) {
               return w;
             }
@@ -660,7 +692,35 @@
               button.textContent = "Approve in Phantom…";
               stage = "sign";
               var body;
-              if (std && account && built.data.transaction) {
+              var stdSend = std && std.features["solana:signAndSendTransaction"];
+              if (mode === "practice" && (stdSend || !std)) {
+                // Practice: Phantom signs and sends the devnet transaction itself (it may add a
+                // fee or safety step). Sabi then checks what landed on devnet.
+                var sentSig = null;
+                var sentRaw;
+                if (stdSend && account && built.data.transaction) {
+                  sentRaw = await stdSend.signAndSendTransaction({
+                    account: account,
+                    transaction: fromBase64(built.data.transaction),
+                    chain: "solana:devnet",
+                  });
+                  var firstSent = Array.isArray(sentRaw) ? sentRaw[0] : sentRaw;
+                  sentSig = signatureText(firstSent && firstSent.signature);
+                } else {
+                  sentRaw = await p.request({
+                    method: "signAndSendTransaction",
+                    params: { message: built.data.message },
+                  });
+                  sentSig = signatureText(sentRaw && (sentRaw.signature || sentRaw));
+                }
+                // From here the transaction may be on its way: never invite a second approval.
+                submitted = true;
+                if (!sentSig) {
+                  report("send_result", null, shapeOf(sentRaw));
+                  throw new Error("No signature from Phantom");
+                }
+                body = { publicKey: publicKey, sentSignature: sentSig };
+              } else if (std && account && built.data.transaction) {
                 var out = await std.features["solana:signTransaction"].signTransaction({
                   account: account,
                   transaction: fromBase64(built.data.transaction),
@@ -693,10 +753,21 @@
                 if (res.ok) return swapFinished(true, res.data);
                 var err = res.data.error;
                 if (!err || err === "send_failed") return swapFinished(false, res.data);
+                if (body.sentSignature) {
+                  // Phantom already sent it: show "check WhatsApp", not "try again".
+                  report("submit_after_send", {
+                    code: err,
+                    message: "submit refused after Phantom sent",
+                  });
+                  throw new Error("submit failed after send");
+                }
                 if (ERRORS[err]) return fail(err);
                 submitted = false;
                 notice(
-                  SWAP_NOTICES[err] || "Something went wrong. Please try again.",
+                  (SWAP_NOTICES[err] || "Something went wrong. Please try again.") +
+                    " (code: submit/" +
+                    err +
+                    ")",
                   "swap-notice",
                 );
               }

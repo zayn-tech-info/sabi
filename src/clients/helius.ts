@@ -73,6 +73,31 @@ export const SYSTEM_PROGRAM = "11111111111111111111111111111111";
 
 export type ConfirmationStatus = "processed" | "confirmed" | "finalized" | "failed" | "timeout";
 
+/** A landed transaction, as much of it as Sabi checks (getTransaction, "json" encoding). */
+export interface LandedTransaction {
+  signature: string;
+  slot: number | null;
+  /** Account keys written in the message (signers first; key 0 pays the fee). */
+  accountKeys: string[];
+  /** The on-chain error, or null when it succeeded. */
+  err: unknown;
+  fee: number;
+  logMessages: string[];
+  preBalances: number[];
+  postBalances: number[];
+  preTokenBalances: TokenBalance[];
+  postTokenBalances: TokenBalance[];
+}
+
+export interface TokenBalance {
+  accountIndex: number;
+  mint: string;
+  owner: string | null;
+  /** Raw amount (integer string). */
+  amount: string;
+  decimals: number;
+}
+
 export interface Confirmation {
   status: ConfirmationStatus;
   slot: number | null;
@@ -316,6 +341,43 @@ export class HeliusClient {
     }
   }
 
+  /**
+   * Reads a landed transaction. null while the RPC doesn't have it yet (just after confirmation it
+   * can take a moment), so callers retry a few times.
+   */
+  async getTransaction(signature: string): Promise<LandedTransaction | null> {
+    if (!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(signature)) {
+      throw new HeliusError("Not a transaction signature", 400);
+    }
+    const res = await this.rpc<RawTransaction | null>("getTransaction", [
+      signature,
+      { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 0 },
+    ]);
+    if (!res?.transaction?.message || !res.meta) return null;
+    const keys = res.transaction.message.accountKeys;
+    const nums = (a: unknown): number[] => (Array.isArray(a) ? a.map((n) => Number(n)) : []);
+    const tokens = (a: RawTokenBalance[] | undefined): TokenBalance[] =>
+      (a ?? []).map((b) => ({
+        accountIndex: Number(b.accountIndex),
+        mint: String(b.mint ?? ""),
+        owner: typeof b.owner === "string" ? b.owner : null,
+        amount: String(b.uiTokenAmount?.amount ?? "0"),
+        decimals: Number(b.uiTokenAmount?.decimals ?? 0),
+      }));
+    return {
+      signature,
+      slot: typeof res.slot === "number" ? res.slot : null,
+      accountKeys: Array.isArray(keys) ? keys.map(String) : [],
+      err: res.meta.err ?? null,
+      fee: Number(res.meta.fee ?? 0),
+      logMessages: Array.isArray(res.meta.logMessages) ? res.meta.logMessages.map(String) : [],
+      preBalances: nums(res.meta.preBalances),
+      postBalances: nums(res.meta.postBalances),
+      preTokenBalances: tokens(res.meta.preTokenBalances),
+      postTokenBalances: tokens(res.meta.postTokenBalances),
+    };
+  }
+
   // ---------- JSON-RPC ----------
 
   private async rpc<T>(method: string, params: unknown): Promise<T> {
@@ -451,6 +513,27 @@ interface ParsedAccount {
           };
         };
       };
+}
+
+interface RawTokenBalance {
+  accountIndex?: number;
+  mint?: string;
+  owner?: string;
+  uiTokenAmount?: { amount?: string; decimals?: number };
+}
+
+interface RawTransaction {
+  slot?: number;
+  transaction?: { message?: { accountKeys: string[] } };
+  meta?: {
+    err?: unknown;
+    fee?: number;
+    logMessages?: string[] | null;
+    preBalances?: number[];
+    postBalances?: number[];
+    preTokenBalances?: RawTokenBalance[];
+    postTokenBalances?: RawTokenBalance[];
+  } | null;
 }
 
 interface SignatureStatus {

@@ -89,6 +89,35 @@ export function readMessage(message: Uint8Array): {
   return { version, requiredSignatures, accountKeys };
 }
 
+/**
+ * A short description of a message for the logs: keys, blockhash and the programs it calls. Used to
+ * see what a wallet changed when it signs something other than what Sabi built.
+ */
+export function describeMessage(message: Uint8Array): {
+  version: "legacy" | 0;
+  keyCount: number;
+  recentBlockhash: string;
+  programs: string[];
+} {
+  const { version, accountKeys } = readMessage(message);
+  const [, keysStart] = decodeLength(message, version === 0 ? 4 : 3);
+  let at = keysStart + accountKeys.length * 32;
+  const recentBlockhash = base58Encode(message.slice(at, at + 32));
+  at += 32;
+  const [count, first] = decodeLength(message, at);
+  at = first;
+  const programs: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const index = message[at];
+    if (index === undefined) throw new Error("Message is cut off");
+    programs.push(accountKeys[index] ?? `lookup#${index}`);
+    const [accounts, afterLen] = decodeLength(message, at + 1);
+    const [dataLen, afterData] = decodeLength(message, afterLen + accounts);
+    at = afterData + dataLen;
+  }
+  return { version, keyCount: accountKeys.length, recentBlockhash, programs };
+}
+
 /** Which signature slot belongs to `signer`, or -1 if it isn't asked to sign. */
 export function signerIndex(
   tx: Pick<ParsedTransaction, "accountKeys" | "requiredSignatures">,

@@ -44,8 +44,17 @@ export interface SwapPayload {
   inRaw: string;
   ngnRate: number;
   summary: SwapSummary;
-  /** Set by /build: the message the wallet must sign (base64), and Jupiter's ids (live). */
-  built?: { message: string; transaction: string; requestId?: string; outRaw: string };
+  /**
+   * Set by /build: the message the wallet must sign (base64), Jupiter's ids (live), and the
+   * practice memo's one-time code (proves a transaction the wallet sent itself is this one).
+   */
+  built?: {
+    message: string;
+    transaction: string;
+    requestId?: string;
+    outRaw: string;
+    nonce?: string;
+  };
 }
 
 export interface SwapSummary {

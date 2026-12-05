@@ -23,7 +23,9 @@ import { fromBase64 } from "../lib/solanaTx";
 import { execDepsFromEnv } from "../swap/env";
 import {
   buildSwap,
+  confirmSentSwap,
   explorerUrl,
+  readSentSignature,
   readSignature,
   sendSwap,
   signedTransaction,
@@ -231,8 +233,11 @@ actionsApi.post("/:token/build", async (c) => {
 });
 
 /**
- * POST /api/actions/:token/submit — { publicKey, signature | signedTransaction } from Phantom.
- * Checks the signature over the stored message, uses the link up, sends and confirms.
+ * POST /api/actions/:token/submit — from the approve page, one of:
+ *   { publicKey, sentSignature }  practice: Phantom signed and sent it; Sabi checks what landed.
+ *   { publicKey, signature | signedTransaction }  Phantom only signed; Sabi checks the signature
+ *     over the exact message it built, then sends it.
+ * Either way the link is used up first, so one link can never move coins twice.
  */
 actionsApi.post("/:token/submit", async (c) => {
   const now = Date.now();
@@ -242,6 +247,33 @@ actionsApi.post("/:token/submit", async (c) => {
   const deps = execDepsFromEnv(c.env);
   if (!payload.built) return c.json({ error: "not_built" }, 409);
   if (payload.mode !== deps.mode) return c.json({ error: "mode_changed" }, 409);
+
+  if (body.sentSignature !== undefined) {
+    // Live swaps go through Jupiter's /execute (its transactions are built for that), so only
+    // the practice transaction may be sent by the wallet itself.
+    if (payload.mode !== "practice") return c.json({ error: "unsupported" }, 400);
+    const sent = readSentSignature(body);
+    if (!sent) return c.json({ error: "bad_request" }, 400);
+    if (!(await consumeAction(c.env.DB, action.id, "signed", now))) {
+      const again = await getAction(c.env.DB, c.req.param("token"), now);
+      return again.ok ? c.json({ error: "used" }, 409) : lookupError(c, again);
+    }
+    // Remember the transaction straight away, in case the checks below are cut short.
+    await setActionResult(c.env.DB, action.id, "submitted", sent, now);
+    let result: SendResult;
+    try {
+      result = await confirmSentSwap(deps, payload, sent);
+    } catch (err) {
+      log.warn("swap_confirm_failed", {
+        action: action.id,
+        error: err instanceof Error ? err.message : "unknown",
+      });
+      // It was sent; we just couldn't check it. Never call that a failure.
+      result = { status: "timeout", signature: sent, outRaw: null };
+    }
+    return finishSwap(c, action, payload, result, "wallet");
+  }
+
   const signature = readSignature(payload, body);
   if (!signature) return c.json({ error: "bad_request" }, 400);
   const signed = await signedTransaction(payload, signature);
@@ -264,6 +296,17 @@ actionsApi.post("/:token/submit", async (c) => {
     });
     result = { status: "failed", signature: null, outRaw: null };
   }
+  return finishSwap(c, action, payload, result, "sabi");
+});
+
+/** Saves the result, counts it, messages the user on WhatsApp and answers the page. */
+async function finishSwap(
+  c: Ctx,
+  action: ActionRow,
+  payload: SwapPayload,
+  result: SendResult,
+  sentBy: "wallet" | "sabi",
+): Promise<Response> {
   await setActionResult(
     c.env.DB,
     action.id,
@@ -278,9 +321,15 @@ actionsApi.post("/:token/submit", async (c) => {
       status: result.status,
       from: payload.from.symbol,
       to: payload.to.symbol,
+      sentBy,
     },
   });
-  log.info("swap_submitted", { action: action.id, mode: payload.mode, status: result.status });
+  log.info("swap_submitted", {
+    action: action.id,
+    mode: payload.mode,
+    status: result.status,
+    sentBy,
+  });
   await background(
     c,
     notifyUser(c.env, action.userId, (lang) => swapResultText(payload, result, lang)),
@@ -294,7 +343,7 @@ actionsApi.post("/:token/submit", async (c) => {
     },
     result.status === "failed" ? 502 : 200,
   );
-});
+}
 
 /**
  * POST /api/actions/:token/client-log — the page reports a Phantom error (step, error name/code,

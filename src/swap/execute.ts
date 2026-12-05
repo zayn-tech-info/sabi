@@ -4,13 +4,14 @@
 // signature is checked against those exact bytes before anything is sent.
 import type { Language } from "../brain/prompt";
 import type { CoinGeckoClient } from "../clients/coingecko";
-import type { HeliusClient } from "../clients/helius";
+import type { HeliusClient, LandedTransaction } from "../clients/helius";
 import type { JupiterClient } from "../clients/jupiter";
 import { formatTokenAmount } from "../lib/format";
 import { log } from "../lib/logger";
 import { base58Decode, base58Encode, verifyEd25519 } from "../lib/solana";
 import {
   buildPracticeMessage,
+  describeMessage,
   fromBase64,
   parseTransaction,
   serializeTransaction,
@@ -72,13 +73,16 @@ export async function buildSwap(deps: ExecDeps, payload: SwapPayload): Promise<B
 
   let message: Uint8Array;
   let transaction: Uint8Array;
+  // A one-time code in the practice memo: Phantom may send the transaction itself (and change it
+  // a little), so /submit finds this code in the landed transaction to know it is this swap.
+  const nonce = deps.mode === "practice" ? randomNonce() : undefined;
   try {
     if (deps.mode === "practice") {
       const { blockhash } = await deps.practiceRpc.getLatestBlockhash();
       message = buildPracticeMessage({
         payer: wallet,
         lamports: PRACTICE_LAMPORTS,
-        memo: `Sabi practice swap: ${payload.summary.pay} to ${to.symbol} (devnet, no real money)`,
+        memo: `Sabi practice swap: ${payload.summary.pay} to ${to.symbol} (devnet, no real money) #${nonce}`,
         recentBlockhash: blockhash,
       });
       transaction = serializeTransaction([new Uint8Array(64)], message);
@@ -109,6 +113,7 @@ export async function buildSwap(deps: ExecDeps, payload: SwapPayload): Promise<B
         transaction: toBase64(transaction),
         outRaw: order.outAmount,
         ...(deps.mode === "live" ? { requestId: order.requestId } : {}),
+        ...(nonce ? { nonce } : {}),
       },
     },
     message: base58Encode(message),
@@ -133,7 +138,10 @@ export function readSignature(
     try {
       const tx = parseTransaction(bytes);
       // The page must send back exactly the message the server built.
-      if (toBase64(tx.message) !== built.message) return null;
+      if (toBase64(tx.message) !== built.message) {
+        logMismatch(built.message, tx.message);
+        return null;
+      }
       return tx.signatures[signerIndex(tx, payload.wallet)] ?? null;
     } catch {
       return null;
@@ -146,6 +154,89 @@ export function readSignature(
     return bytes?.length === 64 ? bytes : null;
   }
   return null;
+}
+
+/** Logs what a wallet changed in the message (no addresses: counts, programs, blockhash). */
+function logMismatch(builtBase64: string, got: Uint8Array): void {
+  try {
+    const want = describeMessage(fromBase64(builtBase64) ?? new Uint8Array());
+    const have = describeMessage(got);
+    log.warn("swap_message_changed", {
+      keys: `${want.keyCount}->${have.keyCount}`,
+      version: `${want.version}->${have.version}`,
+      blockhashChanged: want.recentBlockhash !== have.recentBlockhash,
+      programs: have.programs.map((p) => p.slice(0, 6)).join(","),
+    });
+  } catch {
+    log.warn("swap_message_changed", { unreadable: true });
+  }
+}
+
+function randomNonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A transaction signature the wallet sent itself (base58, 64 bytes), or null. */
+export function readSentSignature(body: { sentSignature?: unknown }): string | null {
+  const s = typeof body.sentSignature === "string" ? body.sentSignature.trim() : "";
+  if (s.length > 100) return null;
+  return base58Decode(s)?.length === 64 ? s : null;
+}
+
+export type LandedCheck =
+  { ok: true } | { ok: false; reason: "tx_failed" | "wrong_payer" | "not_this_swap" | "not_found" };
+
+/**
+ * Is this landed transaction the practice swap Sabi built? The wallet pays the fee (account 0), it
+ * succeeded, and the memo carries this build's one-time code. Phantom may add instructions or a
+ * new blockhash, so the exact bytes are not compared.
+ */
+export function checkLanded(payload: SwapPayload, tx: LandedTransaction | null): LandedCheck {
+  if (!tx) return { ok: false, reason: "not_found" };
+  if (tx.accountKeys[0] !== payload.wallet) return { ok: false, reason: "wrong_payer" };
+  if (tx.err !== null && tx.err !== undefined) return { ok: false, reason: "tx_failed" };
+  const nonce = payload.built?.nonce;
+  if (!nonce || !tx.logMessages.some((l) => l.includes(`#${nonce}`))) {
+    return { ok: false, reason: "not_this_swap" };
+  }
+  return { ok: true };
+}
+
+/**
+ * Practice: Phantom signed and sent the transaction itself. Waits for it on devnet, then checks it
+ * is this swap. A transaction that isn't ours counts as failed.
+ */
+export async function confirmSentSwap(
+  deps: ExecDeps,
+  payload: SwapPayload,
+  signature: string,
+  opts: { timeoutMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<SendResult> {
+  const rpc = deps.practiceRpc;
+  const c = await rpc.confirmSignature(signature, { timeoutMs: opts.timeoutMs ?? 30_000 });
+  if (c.status === "timeout") return { status: "timeout", signature, outRaw: null };
+  // Read it even when it failed: a failed transaction from another wallet isn't this swap.
+  const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  let tx: LandedTransaction | null = null;
+  for (let i = 0; i < 4 && !tx; i++) {
+    if (i > 0) await sleep(1_000);
+    tx = await rpc.getTransaction(signature);
+  }
+  const check = checkLanded(payload, tx);
+  if (!check.ok) {
+    log.warn("swap_landed_check_failed", { reason: check.reason, status: c.status });
+    // A transaction we can't read yet but that confirmed: say "still confirming", not "failed".
+    if (check.reason === "not_found" && c.status !== "failed") {
+      return { status: "timeout", signature, outRaw: null };
+    }
+    return {
+      status: "failed",
+      signature: check.reason === "tx_failed" ? signature : null,
+      outRaw: null,
+    };
+  }
+  return { status: "confirmed", signature, outRaw: null };
 }
 
 /** Checks the signature against the stored message and the linked wallet; returns the signed tx. */

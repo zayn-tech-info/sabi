@@ -11,6 +11,7 @@ import {
   MEMO_PROGRAM_ID,
   SYSTEM_PROGRAM_ID,
   buildPracticeMessage,
+  describeMessage,
   encodeLength,
   parseTransaction,
   readMessage,
@@ -219,6 +220,22 @@ describe("solana transaction format", () => {
     expect(new TextDecoder().decode(message.slice(-13))).toBe("Sabi practice");
   });
 
+  it("describes a message for the logs: keys, blockhash, programs called", () => {
+    const payer = base58Encode(new Uint8Array(32).fill(3));
+    const m = buildPracticeMessage({
+      payer,
+      lamports: 1000n,
+      memo: "hi",
+      recentBlockhash: BLOCKHASH,
+    });
+    expect(describeMessage(m)).toEqual({
+      version: "legacy",
+      keyCount: 3,
+      recentBlockhash: BLOCKHASH,
+      programs: [SYSTEM_PROGRAM_ID, MEMO_PROGRAM_ID],
+    });
+  });
+
   it("reads a version 0 message and refuses broken ones", () => {
     const signer = new Uint8Array(32).fill(1);
     const v0 = new Uint8Array([
@@ -415,7 +432,13 @@ interface Apis {
 
 /** Jupiter, CoinGecko, Helius devnet and WhatsApp answered by fakes (through the global fetch). */
 function fakeApis(
-  opts: { outAmount?: string; liveTx?: string; confirm?: "confirmed" | "failed" } = {},
+  opts: {
+    outAmount?: string;
+    liveTx?: string;
+    confirm?: "confirmed" | "failed";
+    /** What devnet's getTransaction answers (a transaction Phantom sent itself). */
+    landed?: () => unknown;
+  } = {},
 ): Apis {
   const apis: Apis = { sentTx: [], whatsapp: [], executed: [], orders: [] };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -478,6 +501,7 @@ function fakeApis(
           .signatures[0]!;
         return reply(base58Encode(sig));
       }
+      if (rpc.method === "getTransaction") return reply(opts.landed?.() ?? null);
       if (rpc.method === "getSignatureStatuses") {
         return reply({
           value: [
@@ -536,6 +560,33 @@ async function swapLink(wallet: string, mode: "practice" | "live" = "practice") 
   const userId = await makeUser();
   const link = await createSwapLink(env, userId, payloadFor(wallet, mode), Date.now());
   return { userId, token: link.token };
+}
+
+/** The one-time code /build put in the practice memo. */
+async function builtNonce(token: string): Promise<string> {
+  const lookup = await getAction(env.DB, token, Date.now());
+  if (!lookup.ok) throw new Error("no action");
+  return (lookup.action.payload as unknown as SwapPayload).built!.nonce!;
+}
+
+/** A landed devnet transaction as getTransaction returns it ("json" encoding). */
+function landed(payer: string, nonce: string, err: unknown = null) {
+  return {
+    slot: 5,
+    transaction: { message: { accountKeys: [payer, SYSTEM_PROGRAM_ID, MEMO_PROGRAM_ID] } },
+    meta: {
+      err,
+      fee: 5000,
+      logMessages: [
+        `Program ${MEMO_PROGRAM_ID} invoke [1]`,
+        `Program log: Memo (len 80): "Sabi practice swap: 3.13 USDC to SOL (devnet, no real money) #${nonce}"`,
+      ],
+      preBalances: [1_000_000_000, 1, 1],
+      postBalances: [999_995_000, 1, 1],
+      preTokenBalances: [],
+      postTokenBalances: [],
+    },
+  };
 }
 
 describe("swap approve API (practice on devnet)", () => {
@@ -690,6 +741,104 @@ describe("swap approve API (practice on devnet)", () => {
       signature: base58Encode(new Uint8Array(64)),
     });
     expect(early.status).toBe(409);
+  });
+
+  it("Phantom signs and sends itself: Sabi checks what landed (fee payer, memo code) and confirms", async () => {
+    const w = await makeWallet();
+    const { token, userId } = await swapLink(w.address);
+    let nonce = "";
+    const apis = fakeApis({ landed: () => landed(w.address, nonce) });
+    const b = (await (
+      await post(`/api/actions/${token}/build`, { publicKey: w.address })
+    ).json()) as { message: string };
+    nonce = await builtNonce(token);
+    expect(nonce).toMatch(/^[0-9a-f]{16}$/);
+    // The one-time code is in the memo Phantom shows and Solana logs.
+    expect(new TextDecoder().decode(base58Decode(b.message)!)).toContain(`#${nonce}`);
+
+    const sig = base58Encode(crypto.getRandomValues(new Uint8Array(64)));
+    const res = await post(`/api/actions/${token}/submit`, {
+      publicKey: w.address,
+      sentSignature: sig,
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      ok: true,
+      status: "confirmed",
+      explorerUrl: `https://solscan.io/tx/${sig}?cluster=devnet`,
+    });
+    expect(apis.sentTx).toHaveLength(0); // Phantom sent it, not Sabi
+    const row = await env.DB.prepare("SELECT status, tx_signature FROM actions WHERE user_id = ?")
+      .bind(userId)
+      .first<{ status: string; tx_signature: string }>();
+    expect(row).toEqual({ status: "confirmed", tx_signature: sig });
+    expect(apis.whatsapp[0]).toContain("Practice swap done ✅");
+
+    // The link works once.
+    const again = await post(`/api/actions/${token}/submit`, {
+      publicKey: w.address,
+      sentSignature: sig,
+    });
+    expect(again.status).toBe(409);
+  });
+
+  it("a sent transaction that isn't this swap counts as failed", async () => {
+    const w = await makeWallet();
+    const other = await makeWallet();
+    const cases = [
+      { name: "another fee payer", landed: (n: string) => landed(other.address, n) },
+      { name: "no memo code", landed: () => landed(w.address, "0000000000000000") },
+      {
+        name: "failed on Solana",
+        landed: (n: string) => landed(w.address, n, { InstructionError: [0, "Custom"] }),
+        confirm: "failed" as const,
+      },
+    ];
+    for (const c of cases) {
+      const { token } = await swapLink(w.address);
+      let nonce = "";
+      vi.restoreAllMocks();
+      const apis = fakeApis({ landed: () => c.landed(nonce), confirm: c.confirm });
+      await post(`/api/actions/${token}/build`, { publicKey: w.address });
+      nonce = await builtNonce(token);
+      const res = await post(`/api/actions/${token}/submit`, {
+        publicKey: w.address,
+        sentSignature: base58Encode(crypto.getRandomValues(new Uint8Array(64))),
+      });
+      expect(res.status, c.name).toBe(502);
+      expect(await res.json(), c.name).toMatchObject({ ok: false, status: "failed" });
+      expect(apis.whatsapp[0], c.name).toContain("didn't go through");
+    }
+  });
+
+  it("refuses a bad sent signature (the link still works) and self-sent live swaps", async () => {
+    const w = await makeWallet();
+    const { token } = await swapLink(w.address);
+    fakeApis();
+    await post(`/api/actions/${token}/build`, { publicKey: w.address });
+    const bad = await post(`/api/actions/${token}/submit`, {
+      publicKey: w.address,
+      sentSignature: "not-a-signature",
+    });
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: "bad_request" });
+    expect((await call(`/api/actions/${token}`)).status).toBe(200);
+
+    // Live swaps always go through Jupiter's /execute.
+    const built = { message: "AA==", transaction: "AA==", outRaw: "1", requestId: "req" };
+    const live = await createSwapLink(
+      env,
+      await makeUser(),
+      { ...payloadFor(w.address, "live"), built },
+      Date.now(),
+    );
+    const res = await post(
+      `/api/actions/${live.token}/submit`,
+      { publicKey: w.address, sentSignature: base58Encode(new Uint8Array(64).fill(1)) },
+      { ...env, SWAP_MODE: "live" } as unknown as Env,
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "unsupported" });
   });
 
   it("a transaction that fails on Solana is reported calmly", async () => {
