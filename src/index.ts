@@ -4,6 +4,7 @@ import { handleQueueBatch } from "./queue/consumer";
 import { actionsApi, servePage } from "./routes/actions";
 import { admin } from "./routes/admin";
 import { chatApi, serveTryPage } from "./routes/chat";
+import { log } from "./lib/logger";
 import { whatsapp } from "./routes/whatsapp";
 
 // The Sabi Worker: web pages, API routes, the WhatsApp webhook and the queue consumer.
@@ -28,6 +29,14 @@ app.route("/api/chat", chatApi());
 
 // Admin-only live checks (locked by the ADMIN_TOKEN secret; 404 when it is not set).
 app.route("/admin", admin);
+
+// Anything that throws ends here: a short JSON error for the APIs (the pages show a friendly
+// message), plain text elsewhere. Never the error details.
+app.onError((err, c) => {
+  log.error("unhandled_error", { path: new URL(c.req.url).pathname, error: err.name });
+  if (c.req.path.startsWith("/api/")) return c.json({ error: "server_error" }, 500);
+  return c.text("Something went wrong. Please try again.", 500);
+});
 
 export default {
   fetch: app.fetch,

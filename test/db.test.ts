@@ -12,6 +12,7 @@ describe("database schema", () => {
       "events",
       "messages",
       "rate_limits",
+      "usage_daily",
       "users",
       "wallets",
       "web_sessions",

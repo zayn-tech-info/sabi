@@ -1,16 +1,20 @@
 // Answers one user message with the brain: loads the user's context (language, linked wallet,
 // first contact) and history from D1, checks any Solana address in the message, runs language
-// detection, then the main reply, and saves the detected language.
+// detection, then the main reply, and saves the detected language. Each user has a daily Claude
+// token budget (DAILY_TOKEN_CAP): once it is used up, Sabi says "come back tomorrow" without
+// calling Claude. Every turn is recorded as a brain_turn event for /admin/stats.
 import type Anthropic from "@anthropic-ai/sdk";
 import { createConnectLink } from "../actions/connect";
 import { coinGeckoFromEnv, type CoinGeckoClient } from "../clients/coingecko";
 import { heliusFromEnv, type AccountKind, type HeliusClient } from "../clients/helius";
+import { getConfig } from "../lib/config";
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
+import { capReply } from "../lib/replies";
 import { findSolanaAddresses } from "../lib/solana";
 import { swapDepsFromEnv } from "../swap/env";
 import type { SwapDeps } from "../swap/prepare";
-import { runBrain, type BrainResult } from "./agent";
+import { runBrain, type BrainResult, type TokenUsage } from "./agent";
 import { claudeFromEnv } from "./claude";
 import { detectLanguage } from "./language";
 import { loadHistory } from "./memory";
@@ -45,8 +49,12 @@ export async function respond(
   const cg = deps.cg ?? coinGeckoFromEnv(env);
   const helius = deps.helius !== undefined ? deps.helius : heliusOrNull(env);
   const now = deps.now ?? Date.now;
+  const started = now();
+  const day = utcDay(started);
+  const channel = args.channel ?? "whatsapp";
 
-  const [user, wallet, replied, history, addresses] = await Promise.all([
+  const [used, user, wallet, replied, history, addresses] = await Promise.all([
+    tokensUsed(env.DB, args.userId, day),
     env.DB.prepare("SELECT language FROM users WHERE id = ?")
       .bind(args.userId)
       .first<{ language: string | null }>(),
@@ -63,7 +71,23 @@ export async function respond(
     classifyAddresses(helius, args.text),
   ]);
   const saved = asLanguage(user?.language) ?? asLanguage(env.DEFAULT_LANGUAGE);
-  const detected = await detectLanguage(claude, args.text, userTexts(history));
+  const usage: TokenUsage = { input: 0, output: 0, calls: 0 };
+
+  if (used >= getConfig(env).dailyTokenCap) {
+    log.warn("token_cap_reached", { used });
+    const capped: BrainResult = {
+      text: capReply(saved ?? "pcm"),
+      outcome: "capped",
+      toolCalls: [],
+      sources: [],
+      rounds: 0,
+      usage,
+    };
+    await recordTurn(env.DB, args.userId, day, channel, capped, now() - started);
+    return { ...capped, language: saved };
+  }
+
+  const detected = await detectLanguage(claude, args.text, userTexts(history), usage);
 
   const result = await runBrain(
     {
@@ -99,13 +123,79 @@ export async function respond(
     },
   );
 
+  // The language detector's tokens count too.
+  const total: TokenUsage = {
+    input: usage.input + result.usage.input,
+    output: usage.output + result.usage.output,
+    calls: usage.calls + result.usage.calls,
+  };
+  const turn = { ...result, usage: total };
+  await recordTurn(env.DB, args.userId, day, channel, turn, now() - started);
+
   if (detected && detected !== user?.language) {
     await env.DB.prepare("UPDATE users SET language = ? WHERE id = ?")
       .bind(detected, args.userId)
       .run()
       .catch(() => log.warn("language_save_failed"));
   }
-  return { ...result, language: detected ?? saved };
+  return { ...turn, language: detected ?? saved };
+}
+
+function utcDay(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** Today's Claude tokens (input + output) for this user. 0 if the lookup fails. */
+async function tokensUsed(db: D1Database, userId: string, day: string): Promise<number> {
+  try {
+    const row = await db
+      .prepare(
+        "SELECT input_tokens + output_tokens AS n FROM usage_daily WHERE user_id = ? AND day = ?",
+      )
+      .bind(userId, day)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  } catch {
+    log.warn("usage_read_failed");
+    return 0;
+  }
+}
+
+/** Adds the turn's tokens to today's total and records a brain_turn event. Never throws. */
+async function recordTurn(
+  db: D1Database,
+  userId: string,
+  day: string,
+  channel: string,
+  result: BrainResult,
+  ms: number,
+): Promise<void> {
+  const { usage } = result;
+  if (usage.calls > 0) {
+    await db
+      .prepare(
+        `INSERT INTO usage_daily (user_id, day, input_tokens, output_tokens, calls)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, day) DO UPDATE SET
+           input_tokens = input_tokens + excluded.input_tokens,
+           output_tokens = output_tokens + excluded.output_tokens,
+           calls = calls + excluded.calls`,
+      )
+      .bind(userId, day, usage.input, usage.output, usage.calls)
+      .run()
+      .catch(() => log.warn("usage_save_failed"));
+  }
+  await trackEvent(db, "brain_turn", {
+    userId,
+    props: {
+      channel,
+      outcome: result.outcome,
+      tools: result.toolCalls.map((t) => t.name),
+      usageIn: usage.input,
+      usageOut: usage.output,
+      ms,
+    },
+  });
 }
 
 /** Saves a pasted wallet as unverified (verified = 1 only comes from a Phantom signature). */

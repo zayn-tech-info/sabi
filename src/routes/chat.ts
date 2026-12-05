@@ -6,13 +6,14 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import tryPage from "../../web/try.html";
 import { hashToken, randomHex } from "../actions/store";
-import { respond, type RespondArgs } from "../brain/respond";
+import { FALLBACK_REPLY, type Language } from "../brain/prompt";
+import { asLanguage, respond, type RespondArgs } from "../brain/respond";
 import { getConfig } from "../lib/config";
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
-import { containsSecret } from "../lib/secrets";
-import { SECRET_WARNING, slowDownReply } from "../queue/consumer";
+import { busyReply, secretWarning, slowDownReply } from "../lib/replies";
+import { containsSecret, redactSecrets } from "../lib/secrets";
 import { PAGE_HEADERS } from "./actions";
 
 type Ctx = Context<{ Bindings: Env }>;
@@ -27,8 +28,8 @@ export const WEB_CHAT = {
   history: 20,
 };
 
-export const BUSY_REPLY =
-  "Sabi web chat don reach today's limit 🙏 Try again tomorrow, or chat with Sabi on WhatsApp.";
+/** The Pidgin version (the page's default language). */
+export const BUSY_REPLY = busyReply("pcm");
 
 type Answer = (env: Env, args: RespondArgs) => Promise<{ text: string; language: string | null }>;
 
@@ -54,13 +55,17 @@ export function chatApi(
     await next();
   });
 
-  /** POST /api/chat — { sessionId?, text } → { sessionId, reply, language }. */
+  /**
+   * POST /api/chat — { sessionId?, text, lang? } → { sessionId, reply, language }. `lang` is the
+   * page's language button, used for fixed replies until Sabi knows the user's own language.
+   */
   api.post("/", async (c) => {
     const now = Date.now();
     const body = await readBody(c);
     if (body instanceof Response) return body;
     const text = typeof body.text === "string" ? body.text.trim() : "";
     if (!text || text.length > web.maxText) return c.json({ error: "bad_text" }, 400);
+    const pageLang: Language = asLanguage(body.lang) ?? "pcm";
 
     // Per IP first, so one visitor can't create many users. The IP is hashed before storing.
     const ip = c.req.header("CF-Connecting-IP") ?? "unknown";
@@ -71,15 +76,16 @@ export function chatApi(
       web.ipWindowMs,
       now,
     );
-    if (!byIp.allowed) return slowDown(c, byIp.retryAfterMs);
+    if (!byIp.allowed) return slowDown(c, byIp.retryAfterMs, pageLang);
     const day = new Date(now).toISOString().slice(0, 10);
     const daily = await checkRateLimit(c.env.DB, `web:day:${day}`, web.dailyLimit, 86_400_000, now);
     if (!daily.allowed) {
       if (daily.justExceeded) log.warn("web_chat_daily_cap");
-      return c.json({ error: "busy", reply: BUSY_REPLY }, 429);
+      return c.json({ error: "busy", reply: busyReply(pageLang) }, 429);
     }
 
     const session = await findOrCreateSession(c.env.DB, body.sessionId, now);
+    const lang = (await userLanguage(c.env.DB, session.userId)) ?? pageLang;
     const limits = getConfig(c.env).rateLimit;
     const byUser = await checkRateLimit(
       c.env.DB,
@@ -88,7 +94,7 @@ export function chatApi(
       limits.windowMs,
       now,
     );
-    if (!byUser.allowed) return slowDown(c, byUser.retryAfterMs, session.sessionId);
+    if (!byUser.allowed) return slowDown(c, byUser.retryAfterMs, lang, session.sessionId);
 
     await trackEvent(c.env.DB, "message_in", {
       userId: session.userId,
@@ -96,20 +102,35 @@ export function chatApi(
     });
     // A seed phrase or private key is never stored or sent to Claude.
     if (containsSecret(text)) {
-      return c.json({ sessionId: session.sessionId, reply: SECRET_WARNING, language: null });
+      return c.json({ sessionId: session.sessionId, reply: secretWarning(lang), language: null });
     }
 
     const inId = `web:${crypto.randomUUID()}`;
     await saveMessage(c.env.DB, session.userId, "in", text, now, inId);
-    const result = await answer(c.env, {
-      userId: session.userId,
-      text,
-      waMessageId: inId,
-      channel: "web",
-    });
-    await saveMessage(c.env.DB, session.userId, "out", result.text, Date.now());
+    let result: { text: string; language: string | null };
+    try {
+      result = await answer(c.env, {
+        userId: session.userId,
+        text,
+        waMessageId: inId,
+        channel: "web",
+      });
+    } catch (err) {
+      // The brain itself broke: a friendly reply instead of a 500.
+      log.error("answer_failed", { error: err instanceof Error ? err.name : "unknown" });
+      await trackEvent(c.env.DB, "answer_failed", {
+        userId: session.userId,
+        props: { channel: "web", ms: Date.now() - now },
+      });
+      result = { text: FALLBACK_REPLY[lang], language: null };
+    }
+    // In case Claude ever echoes a seed phrase or private key: it is never shown or stored.
+    const reply = redactSecrets(result.text);
+    await saveMessage(c.env.DB, session.userId, "out", reply, Date.now()).catch(() =>
+      log.error("reply_store_failed", { channel: "web" }),
+    );
     log.info("web_chat_reply", { ms: Date.now() - now, created: session.created });
-    return c.json({ sessionId: session.sessionId, reply: result.text, language: result.language });
+    return c.json({ sessionId: session.sessionId, reply, language: result.language });
   });
 
   /**
@@ -155,16 +176,24 @@ async function readBody(c: Ctx): Promise<Record<string, unknown> | Response> {
   return c.json({ error: "bad_request" }, 400);
 }
 
-function slowDown(c: Ctx, retryAfterMs: number, sessionId?: string): Response {
+function slowDown(c: Ctx, retryAfterMs: number, lang: Language, sessionId?: string): Response {
   c.header("Retry-After", String(Math.max(1, Math.ceil(retryAfterMs / 1000))));
   return c.json(
     {
       error: "slow_down",
-      reply: slowDownReply(retryAfterMs),
+      reply: slowDownReply(retryAfterMs, lang),
       ...(sessionId ? { sessionId } : {}),
     },
     429,
   );
+}
+
+async function userLanguage(db: D1Database, userId: string): Promise<Language | null> {
+  const row = await db
+    .prepare("SELECT language FROM users WHERE id = ?")
+    .bind(userId)
+    .first<{ language: string | null }>();
+  return asLanguage(row?.language);
 }
 
 /** A session id is 64 hex characters (32 random bytes). Anything else is no session. */

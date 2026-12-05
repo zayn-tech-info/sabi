@@ -36,12 +36,28 @@ export interface ToolCallLog {
   output: string;
 }
 
+/** Claude tokens used. `input` = new input + cache writes (cache reads are cheap, not counted). */
+export interface TokenUsage {
+  input: number;
+  output: number;
+  calls: number;
+}
+
+export function addUsage(total: TokenUsage, u: Anthropic.Beta.BetaUsage | undefined): void {
+  if (!u) return;
+  total.input += (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+  total.output += u.output_tokens ?? 0;
+  total.calls += 1;
+}
+
 export interface BrainResult {
   text: string;
-  outcome: "answered" | "fallback" | "refusal";
+  /** "capped": the user used up today's token budget, Claude wasn't called (respond()). */
+  outcome: "answered" | "fallback" | "refusal" | "capped";
   toolCalls: ToolCallLog[];
   sources: Source[];
   rounds: number;
+  usage: TokenUsage;
 }
 
 export interface BrainDeps {
@@ -63,6 +79,7 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
   const started = now();
   const toolCalls: ToolCallLog[] = [];
   const sources: Source[] = [];
+  const usage: TokenUsage = { input: 0, output: 0, calls: 0 };
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     ...input.history,
     { role: "user", content: input.text },
@@ -81,6 +98,7 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
     toolCalls,
     sources,
     rounds,
+    usage,
   });
 
   for (let round = 0; ; round++) {
@@ -121,6 +139,7 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
       return fail(round);
     }
 
+    addUsage(usage, res.usage);
     log.info("brain_call", {
       round,
       model: res.model,
@@ -138,6 +157,7 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
         toolCalls,
         sources,
         rounds: round + 1,
+        usage,
       };
     }
 
@@ -153,6 +173,7 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
         toolCalls,
         sources,
         rounds: round + 1,
+        usage,
       };
     }
 

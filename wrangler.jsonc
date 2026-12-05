@@ -36,7 +36,7 @@
         "queue": "sabi-inbound",
         "max_batch_size": 10,
         "max_batch_timeout": 0,
-        "max_retries": 3,
+        "max_retries": 5,
         "dead_letter_queue": "sabi-inbound-dlq",
       },
     ],
@@ -56,6 +56,9 @@
     // Spam limit per user: max messages per window (seconds).
     "RATE_LIMIT_MESSAGES": "20",
     "RATE_LIMIT_WINDOW_SEC": "300",
+    // Claude tokens (input + output) one user may use per day (UTC) before Sabi says "come back
+    // tomorrow". A normal turn is a few thousand tokens.
+    "DAILY_TOKEN_CAP": "200000",
     // WhatsApp Cloud API. These IDs are not secret (useless without WHATSAPP_TOKEN).
     // Secrets WHATSAPP_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN are set in Cloudflare, not here.
     "WHATSAPP_PHONE_NUMBER_ID": "1411734262015695",
