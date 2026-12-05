@@ -575,14 +575,24 @@
           return out;
         }
 
+        // Removes the link token (and anything as long as one) before cutting the text short, so
+        // no piece of a token can reach Sabi's logs.
+        function redact(value) {
+          var s = String(value || "");
+          if (token.length >= 16) {
+            // The whole token, then any start of it (an error may quote a cut-off link).
+            for (var n = token.length; n >= 8; n--) s = s.split(token.slice(0, n)).join("[link]");
+          }
+          return s.replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]").slice(0, 200);
+        }
+
         // Tells Sabi what went wrong in Phantom (no secrets: just the step and the error).
         function report(stage, e, extra) {
           var info = {
             stage: stage,
-            name: e && e.name ? String(e.name) : "",
-            code: e && e.code !== undefined ? String(e.code) : "",
-            message:
-              e && e.message ? String(e.message).slice(0, 200) : String(e || "").slice(0, 200),
+            name: e && e.name ? redact(e.name) : "",
+            code: e && e.code !== undefined ? redact(e.code) : "",
+            message: redact(e && e.message ? e.message : e),
             shape: extra || "",
             wallet: standardPhantom() ? "standard" : "legacy",
           };
@@ -653,13 +663,13 @@
         async function approve() {
           var button = document.getElementById("approve");
           var p = provider();
-          if (!p) return chooseNoProvider();
+          var std = standardPhantom();
+          if (!p && !std) return chooseNoProvider();
           notice("", "swap-notice");
           button.disabled = true;
           button.textContent = "Waiting for Phantom…";
           var submitted = false;
           var stage = "connect";
-          var std = standardPhantom();
           var account = null;
           try {
             var publicKey;
@@ -707,6 +717,7 @@
                   var firstSent = Array.isArray(sentRaw) ? sentRaw[0] : sentRaw;
                   sentSig = signatureText(firstSent && firstSent.signature);
                 } else {
+                  if (!p) throw new Error("No Phantom provider for signAndSendTransaction");
                   sentRaw = await p.request({
                     method: "signAndSendTransaction",
                     params: { message: built.data.message },
@@ -736,6 +747,7 @@
                     : null;
                 if (!body) report("sign_result", null, shapeOf(first));
               } else {
+                if (!p) throw new Error("No Phantom provider for signTransaction");
                 var signed = await p.request({
                   method: "signTransaction",
                   params: { message: built.data.message },
@@ -844,7 +856,8 @@
           if (data.kind === "swap") {
             document.title = "Approve swap · Sabi";
             showSwap(data);
-            if (!(await waitForProvider(1000))) return chooseNoProvider();
+            // Phantom's older window.phantom.solana, or Phantom through the Wallet Standard.
+            if (!(await waitForProvider(1000)) && !standardPhantom()) return chooseNoProvider();
             document.getElementById("approve").addEventListener("click", approve);
             show("swap");
             return;
