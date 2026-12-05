@@ -14,6 +14,7 @@ describe("database schema", () => {
       "rate_limits",
       "users",
       "wallets",
+      "web_sessions",
     ]);
   });
 

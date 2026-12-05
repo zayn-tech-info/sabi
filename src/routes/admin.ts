@@ -258,9 +258,9 @@ admin.delete("/smoke/connect/:userId", async (c) => {
   const userId = c.req.param("userId");
   const user = await c.env.DB.prepare("SELECT wa_id FROM users WHERE id = ?")
     .bind(userId)
-    .first<{ wa_id: string }>();
+    .first<{ wa_id: string | null }>();
   // Only test users made by the route above can be deleted here.
-  if (!user?.wa_id.startsWith("smoke-")) return c.json({ error: "not a smoke user" }, 404);
+  if (!user?.wa_id?.startsWith("smoke-")) return c.json({ error: "not a smoke user" }, 404);
   await c.env.DB.batch(
     ["actions", "wallets", "events", "messages"]
       .map((t) => c.env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(userId))
@@ -280,6 +280,8 @@ interface BrainRequest {
   firstContact?: unknown;
   voice?: unknown;
   forwarded?: unknown;
+  /** "web" for the web chat at /try (WhatsApp when left out). */
+  channel?: unknown;
   /** Optional rubric: a Claude Haiku judge grades the reply against it. */
   rubric?: unknown;
 }
@@ -325,6 +327,7 @@ admin.post("/brain", async (c) => {
       firstContact: body.firstContact === true,
       voice: body.voice === true,
       forwarded: body.forwarded === true,
+      ...(body.channel === "web" ? { channel: "web" as const } : {}),
       now: Date.now(),
     },
     {

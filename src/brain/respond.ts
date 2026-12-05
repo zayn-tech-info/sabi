@@ -25,6 +25,8 @@ export interface RespondArgs {
   voice?: boolean;
   /** The message was forwarded from another chat. */
   forwarded?: boolean;
+  /** The web chat at /try (WhatsApp when left out). */
+  channel?: "whatsapp" | "web";
 }
 
 export async function respond(
@@ -75,6 +77,7 @@ export async function respond(
       firstContact: !replied && history.length === 0,
       ...(args.voice ? { voice: true } : {}),
       ...(args.forwarded ? { forwarded: true } : {}),
+      ...(args.channel === "web" ? { channel: "web" as const } : {}),
       now: now(),
     },
     {

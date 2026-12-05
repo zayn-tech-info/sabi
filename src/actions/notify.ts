@@ -1,5 +1,6 @@
 // Sends a WhatsApp message to a user outside a reply (after a link was used), in their language,
-// and stores it like any other outgoing message. Never throws: the page has already answered.
+// and stores it like any other outgoing message. A web chat user (no WhatsApp number) only gets
+// it stored: the /try page shows it. Never throws: the page has already answered.
 import type { Language } from "../brain/prompt";
 import { WhatsAppClient, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { log } from "../lib/logger";
@@ -13,12 +14,15 @@ export async function notifyUser(
   try {
     const user = await env.DB.prepare("SELECT wa_id, language FROM users WHERE id = ?")
       .bind(userId)
-      .first<{ wa_id: string; language: string | null }>();
+      .first<{ wa_id: string | null; language: string | null }>();
     if (!user) return;
     const lang = asLang(user.language) ?? asLang(String(env.DEFAULT_LANGUAGE)) ?? "pcm";
     const body = text(lang);
-    const wa = client ?? new WhatsAppClient(whatsAppConfigFromEnv(env));
-    const outId = await wa.sendText(user.wa_id, body);
+    let outId: string | null = null;
+    if (user.wa_id) {
+      const wa = client ?? new WhatsAppClient(whatsAppConfigFromEnv(env));
+      outId = await wa.sendText(user.wa_id, body);
+    }
     await env.DB.prepare(
       `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
        VALUES (?, ?, ?, 'out', 'text', ?, ?)`,
