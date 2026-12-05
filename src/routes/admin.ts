@@ -11,6 +11,7 @@ import { detectLanguage } from "../brain/language";
 import { asLanguage, classifyAddresses, userTexts } from "../brain/respond";
 import { coinGeckoFromEnv } from "../clients/coingecko";
 import { HeliusError, heliusFromEnv } from "../clients/helius";
+import { jupiterFromEnv } from "../clients/jupiter";
 import { SECRET_WARNING } from "../queue/consumer";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
@@ -19,6 +20,7 @@ import { isValidSolanaAddress } from "../lib/solana";
 import { SpekoError, spekoFromEnv } from "../clients/speko";
 import { WhatsAppClient, WhatsAppError, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { STT_KEYWORDS } from "../voice/transcribe";
+import { guardLimits, swapMode } from "../swap/prepare";
 
 export const admin = new Hono<{ Bindings: Env }>();
 
@@ -339,6 +341,21 @@ admin.post("/brain", async (c) => {
           expiresInMinutes: 10,
         };
       },
+      // Real prices, quotes and price guard; an example link (nothing saved) and no balance check.
+      swap: {
+        mode: swapMode(c.env),
+        jupiter: jupiterFromEnv(c.env),
+        practiceRpc: null,
+        limits: guardLimits(c.env),
+        createLink: async () => {
+          const page = new URL("/a/EVAL", c.env.PUBLIC_BASE_URL);
+          return {
+            phoneLink: phantomBrowseLink(page.toString(), page.origin),
+            computerLink: page.toString(),
+            expiresInMinutes: 10,
+          };
+        },
+      },
     },
   );
   const ms = Date.now() - started;
@@ -366,7 +383,7 @@ admin.post("/brain", async (c) => {
   });
 });
 
-/** "ok", or the tool's error code (e.g. "coming_soon"), for the judge. */
+/** "ok", or the tool's error code (e.g. "no_wallet"), for the judge. */
 function toolOutcome(output: string): string {
   try {
     const r = JSON.parse(output) as { ok?: boolean; error?: string };

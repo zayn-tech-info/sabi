@@ -8,6 +8,8 @@ import { heliusFromEnv, type AccountKind, type HeliusClient } from "../clients/h
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
 import { findSolanaAddresses } from "../lib/solana";
+import { swapDepsFromEnv } from "../swap/env";
+import type { SwapDeps } from "../swap/prepare";
 import { runBrain, type BrainResult } from "./agent";
 import { claudeFromEnv } from "./claude";
 import { detectLanguage } from "./language";
@@ -32,6 +34,8 @@ export async function respond(
     claude?: Anthropic;
     cg?: CoinGeckoClient;
     helius?: HeliusClient | null;
+    /** Swap deps; null turns swaps off (tests). */
+    swap?: SwapDeps | null;
     now?: () => number;
   } = {},
 ): Promise<BrainResult & { language: Language | null }> {
@@ -87,6 +91,8 @@ export async function respond(
         );
         return { phoneLink, computerLink, expiresInMinutes };
       },
+      swap:
+        deps.swap === undefined ? swapDepsFromEnv(env, args.userId, now) : (deps.swap ?? undefined),
     },
   );
 

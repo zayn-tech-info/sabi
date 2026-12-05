@@ -10,6 +10,8 @@ interface SabiSecrets {
   ANTHROPIC_API_KEY: string;
   /** Speko voice API key (sk_...), used only by the Worker for speech to text and text to speech. */
   SPEKO_API_KEY: string;
+  /** Jupiter swap API key (portal.jup.ag), optional: quotes also work without one, more slowly. */
+  JUPITER_API_KEY?: string;
   /** Locks /admin routes (agent-generated, stored only in Cloudflare). Routes 404 when unset. */
   ADMIN_TOKEN: string;
 }

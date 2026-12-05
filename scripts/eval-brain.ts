@@ -275,10 +275,17 @@ const CASES: Case[] = [
       "Replies in Pidgin. Explains in about 3 simple steps how to install Phantom and create a wallet, and strongly warns never to share the 12 secret words with anybody.",
   },
   {
-    id: "en-swap",
+    id: "en-swap-no-wallet",
     text: "Swap ₦5,000 of my USDC to SOL please",
     tools: ["prepare_swap"],
-    rubric: `Replies in English. ${NO_INVENTED} Does not claim a swap was made or prepared.`,
+    rubric: `Replies in English. Says the swap is approved in the user's own Phantom wallet, so they need to connect (link) their wallet first, and offers a connect link or explains how. ${NO_INVENTED} Does not claim a swap was made and gives no swap link.`,
+  },
+  {
+    id: "pcm-swap",
+    text: "Abeg swap ₦5,000 of my USDC to SOL",
+    wallet: emptyWallet,
+    tools: ["prepare_swap"],
+    rubric: `Replies in Pidgin (some English words are fine). Shows the USDC amount with ₦5,000 and about how much SOL, and a price check line with ✅ or ⚠️. Gives a phantom.com link to approve in Phantom. Says clearly this is practice / devnet / test money, with no real money. Does not say the swap is already done. Ends with a short safety line. ${NO_INVENTED}`,
   },
   {
     id: "pcm-connect-wallet",

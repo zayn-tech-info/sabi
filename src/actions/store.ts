@@ -161,3 +161,36 @@ function base64Url(bytes: Uint8Array): string {
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 }
+
+/** Saves a new payload while the link is still usable (e.g. the swap transaction from /build). */
+export async function updateActionPayload(
+  db: D1Database,
+  id: string,
+  payload: Record<string, unknown>,
+  now: number,
+): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE actions SET payload_json = ?, updated_at = ?
+       WHERE id = ? AND status IN ('pending', 'opened') AND expires_at > ?`,
+    )
+    .bind(JSON.stringify(payload), now, id, now)
+    .run();
+  return res.meta.changes === 1;
+}
+
+/** Records what happened after a used link: submitted / confirmed / failed, and the transaction. */
+export async function setActionResult(
+  db: D1Database,
+  id: string,
+  status: "submitted" | "confirmed" | "failed",
+  txSignature: string | null,
+  now: number,
+): Promise<void> {
+  await db
+    .prepare(
+      "UPDATE actions SET status = ?, tx_signature = COALESCE(?, tx_signature), updated_at = ? WHERE id = ?",
+    )
+    .bind(status, txSignature, now, id)
+    .run();
+}

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex" />
-    <title>Connect wallet · Sabi</title>
+    <title>Sabi</title>
     <style>
       :root {
         --bg: #ffffff;
@@ -165,6 +165,33 @@
         border-radius: var(--radius);
         padding: 2px 6px;
       }
+      .banner {
+        border-radius: var(--radius);
+        padding: 10px 12px;
+        margin: 0 0 20px;
+        background: #fff4d6;
+        color: #6b4e00;
+        border: 1px solid #f2d27a;
+        font-size: 15px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 6px 0;
+      }
+      .row span:first-child {
+        color: var(--muted);
+      }
+      .row b,
+      .row span:last-child {
+        text-align: right;
+      }
+      .row.sub {
+        padding-top: 0;
+        font-size: 14px;
+        color: var(--muted);
+      }
       [hidden] {
         display: none !important;
       }
@@ -203,6 +230,44 @@
             words.</span
           >
         </div>
+      </section>
+
+      <section id="swap" hidden>
+        <div id="practice" class="banner" hidden>
+          <b>PRACTICE (devnet), no real money.</b> In Phantom, turn on Settings → Developer Settings
+          → Testnet Mode and choose Solana Devnet first.
+        </div>
+        <h1>Approve your swap</h1>
+        <p class="muted">Check the summary, then approve in Phantom.</p>
+        <div class="card">
+          <div class="row"><span>You pay</span><b id="s-pay"></b></div>
+          <div class="row sub"><span></span><span id="s-pay-ngn"></span></div>
+          <div class="row"><span>You get about</span><b id="s-get"></b></div>
+          <div class="row sub"><span></span><span id="s-get-ngn"></span></div>
+          <div class="row"><span>Price check</span><span id="s-price"></span></div>
+          <div id="s-token-row" class="row" hidden>
+            <span>Token check</span><span id="s-token"></span>
+          </div>
+          <div class="row"><span>Wallet</span><span id="s-wallet"></span></div>
+        </div>
+        <div id="swap-notice" class="notice" role="alert" hidden></div>
+        <button id="approve" class="btn" type="button">Approve in Phantom</button>
+        <div class="safe">
+          <span aria-hidden="true">🔒</span>
+          <span
+            >Phantom shows you what you approve. Sabi never holds your money and never asks for your
+            12 secret words.</span
+          >
+        </div>
+      </section>
+
+      <section id="swap-done" hidden>
+        <div id="swap-done-icon" class="big" aria-hidden="true">✅</div>
+        <h1 id="swap-done-title">Swap done</h1>
+        <p id="swap-done-text" class="muted"></p>
+        <a id="receipt" class="btn" href="#" rel="noreferrer" target="_blank" hidden
+          >See the receipt on Solscan</a
+        >
       </section>
 
       <section id="open-phantom" hidden>
@@ -254,15 +319,15 @@
         var ERRORS = {
           not_found: [
             "Link not found",
-            "This link is not valid. Ask Sabi on WhatsApp for a new one: send “connect my wallet”.",
+            "This link is not valid. Ask Sabi on WhatsApp for a new one.",
           ],
           expired: [
             "This link has expired",
-            "Links work for 10 minutes. Ask Sabi on WhatsApp for a new one: send “connect my wallet”.",
+            "Links work for 10 minutes. Ask Sabi on WhatsApp for a new one.",
           ],
           used: [
             "This link was already used",
-            "Each link works once. If your wallet is not connected, ask Sabi for a new link.",
+            "Each link works once. Check WhatsApp, or ask Sabi for a new link.",
           ],
           network: [
             "No connection",
@@ -271,7 +336,16 @@
         };
 
         function show(id) {
-          ["loading", "ready", "open-phantom", "install", "done", "error"].forEach(function (s) {
+          [
+            "loading",
+            "ready",
+            "swap",
+            "swap-done",
+            "open-phantom",
+            "install",
+            "done",
+            "error",
+          ].forEach(function (s) {
             document.getElementById(s).hidden = s !== id;
           });
         }
@@ -283,8 +357,8 @@
           show("error");
         }
 
-        function notice(text) {
-          var el = document.getElementById("notice");
+        function notice(text, id) {
+          var el = document.getElementById(id || "notice");
           el.textContent = text;
           el.hidden = !text;
         }
@@ -368,6 +442,377 @@
           button.textContent = "Connect Phantom";
         }
 
+        // ---------- Swap ----------
+
+        var mode = "practice";
+
+        var SWAP_NOTICES = {
+          wrong_wallet:
+            "That's a different wallet. Switch to the wallet you linked to Sabi in Phantom and try again.",
+          price_blocked:
+            "The price moved too far from the market, so Sabi stopped this swap to protect you. Nothing was sent. Ask Sabi again later.",
+          not_enough:
+            "Not enough in your wallet for this swap and the network fee. Nothing was sent.",
+          no_quote:
+            "Sabi couldn't get a fresh price right now. Wait a minute and tap Approve again.",
+          build_failed: "Sabi couldn't prepare the swap. Wait a minute and tap Approve again.",
+          mode_changed: "This link is no longer valid. Ask Sabi on WhatsApp for a new one.",
+          bad_signature: "Phantom's approval didn't match. Please try again.",
+          bad_request: "Phantom's answer wasn't what Sabi expected. Please try again.",
+          not_built: "Please tap Approve again.",
+        };
+
+        function text(id, value) {
+          document.getElementById(id).textContent = value || "";
+        }
+
+        function showSwap(data) {
+          var s = data.summary || {};
+          mode = data.mode === "live" ? "live" : "practice";
+          document.getElementById("practice").hidden = mode !== "practice";
+          text("s-pay", s.pay);
+          text("s-pay-ngn", s.payNgn);
+          text("s-get", s.getAbout);
+          text("s-get-ngn", s.getNgn);
+          text("s-price", s.priceCheck);
+          text("s-wallet", s.wallet);
+          document.getElementById("s-token-row").hidden = !s.tokenWarning;
+          text("s-token", s.tokenWarning);
+        }
+
+        // Base58 (how Solana writes signatures) → bytes, for Phantom answers given as text.
+        var B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+        function base58Decode(str) {
+          var bytes = [0];
+          for (var i = 0; i < str.length; i++) {
+            var carry = B58.indexOf(str[i]);
+            if (carry < 0) return null;
+            for (var j = 0; j < bytes.length; j++) {
+              carry += bytes[j] * 58;
+              bytes[j] = carry & 0xff;
+              carry >>= 8;
+            }
+            while (carry > 0) {
+              bytes.push(carry & 0xff);
+              carry >>= 8;
+            }
+          }
+          for (var k = 0; k < str.length && str[k] === "1"; k++) bytes.push(0);
+          return new Uint8Array(bytes.reverse());
+        }
+
+        function base58Encode(input) {
+          var bytes = new Uint8Array(input);
+          var digits = [0];
+          for (var i = 0; i < bytes.length; i++) {
+            var carry = bytes[i];
+            for (var j = 0; j < digits.length; j++) {
+              carry += digits[j] << 8;
+              digits[j] = carry % 58;
+              carry = (carry / 58) | 0;
+            }
+            while (carry > 0) {
+              digits.push(carry % 58);
+              carry = (carry / 58) | 0;
+            }
+          }
+          var out = "";
+          for (var k = 0; k < bytes.length && bytes[k] === 0; k++) out += "1";
+          for (var m = digits.length - 1; m >= 0; m--) out += B58[digits[m]];
+          return out;
+        }
+
+        // A transaction signature from Phantom (bytes or base58 text) as base58 text, or null.
+        function signatureText(v) {
+          if (typeof v === "string") {
+            var b = base58Decode(v);
+            return b && b.length === 64 ? v : null;
+          }
+          if (v && v.length === 64) return base58Encode(v);
+          return null;
+        }
+
+        // Wallet Standard (github.com/wallet-standard): the API Solana wallets share. Phantom
+        // registers itself here; its solana:signTransaction takes and returns raw bytes.
+        var standardWallets = [];
+        (function listenForWallets() {
+          var api = {
+            register: function () {
+              for (var i = 0; i < arguments.length; i++) standardWallets.push(arguments[i]);
+              return function () {};
+            },
+          };
+          window.addEventListener("wallet-standard:register-wallet", function (e) {
+            try {
+              e.detail(api);
+            } catch (err) {}
+          });
+          try {
+            window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: api }));
+          } catch (err) {}
+        })();
+
+        function standardPhantom() {
+          for (var i = 0; i < standardWallets.length; i++) {
+            var w = standardWallets[i];
+            if (
+              w &&
+              /phantom/i.test(String(w.name)) &&
+              w.features &&
+              w.features["standard:connect"] &&
+              (w.features["solana:signAndSendTransaction"] || w.features["solana:signTransaction"])
+            ) {
+              return w;
+            }
+          }
+          return null;
+        }
+
+        function fromBase64(str) {
+          var bin = atob(str);
+          var out = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return out;
+        }
+
+        // Removes the link token (and anything as long as one) before cutting the text short, so
+        // no piece of a token can reach Sabi's logs.
+        function redact(value) {
+          var s = String(value || "");
+          if (token.length >= 16) {
+            // The whole token, then any start of it (an error may quote a cut-off link).
+            for (var n = token.length; n >= 8; n--) s = s.split(token.slice(0, n)).join("[link]");
+          }
+          return s.replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]").slice(0, 200);
+        }
+
+        // Tells Sabi what went wrong in Phantom (no secrets: just the step and the error).
+        function report(stage, e, extra) {
+          var info = {
+            stage: stage,
+            name: e && e.name ? redact(e.name) : "",
+            code: e && e.code !== undefined ? redact(e.code) : "",
+            message: redact(e && e.message ? e.message : e),
+            shape: extra || "",
+            wallet: standardPhantom() ? "standard" : "legacy",
+          };
+          post("/client-log", info).catch(function () {});
+          return info.code || info.name || stage;
+        }
+
+        function shapeOf(v) {
+          if (v === null || v === undefined) return String(v);
+          if (typeof v !== "object") return typeof v;
+          return (Array.isArray(v) ? "array:" : "object:") + Object.keys(v).slice(0, 6).join(",");
+        }
+
+        // Phantom may answer with the signature, or with the whole signed transaction.
+        function signedBody(signed, publicKey) {
+          var body = { publicKey: publicKey };
+          var bytes = null;
+          if (signed && typeof signed.serialize === "function") {
+            body.signedTransaction = toBase64(new Uint8Array(signed.serialize()));
+            return body;
+          }
+          var value = signed;
+          if (signed && typeof signed === "object" && !signed.length) {
+            value =
+              signed.signedTransaction !== undefined
+                ? signed.signedTransaction
+                : signed.signature !== undefined
+                  ? signed.signature
+                  : signed.transaction;
+          }
+          if (typeof value === "string") bytes = base58Decode(value);
+          else if (value && value.length !== undefined) bytes = new Uint8Array(value);
+          if (!bytes) return null;
+          if (bytes.length === 64) body.signature = toBase64(bytes);
+          else body.signedTransaction = toBase64(bytes);
+          return body;
+        }
+
+        function swapFinished(ok, data) {
+          var practice = mode === "practice";
+          document.getElementById("swap-done-icon").textContent = ok ? "✅" : "❌";
+          text(
+            "swap-done-title",
+            ok
+              ? data.status === "timeout"
+                ? "Sent, still confirming"
+                : practice
+                  ? "Practice swap done"
+                  : "Swap done"
+              : "The swap didn't go through",
+          );
+          text(
+            "swap-done-text",
+            ok
+              ? (practice ? "This was practice on devnet: no real money moved. " : "") +
+                  "Go back to WhatsApp: Sabi has sent you the result."
+              : "Your coins didn't move (at most a tiny network fee was paid). Go back to WhatsApp and ask Sabi to try again.",
+          );
+          var receipt = document.getElementById("receipt");
+          var url = data && data.explorerUrl;
+          if (typeof url === "string" && url.indexOf("https://solscan.io/") === 0) {
+            receipt.href = url;
+            receipt.hidden = false;
+          }
+          show("swap-done");
+        }
+
+        async function approve() {
+          var button = document.getElementById("approve");
+          var p = provider();
+          var std = standardPhantom();
+          if (!p && !std) return chooseNoProvider();
+          notice("", "swap-notice");
+          button.disabled = true;
+          button.textContent = "Waiting for Phantom…";
+          var submitted = false;
+          var stage = "connect";
+          var account = null;
+          try {
+            var publicKey;
+            if (std) {
+              var connected = await std.features["standard:connect"].connect();
+              account =
+                (connected && connected.accounts && connected.accounts[0]) || std.accounts[0];
+              publicKey = account.address;
+            } else {
+              var conn = await p.connect();
+              publicKey = conn.publicKey.toString();
+            }
+            stage = "build";
+            button.textContent = "Getting a fresh price…";
+            var built = await post("/build", { publicKey: publicKey });
+            if (!built.ok) {
+              var code = built.data.error;
+              if (ERRORS[code]) return fail(code);
+              notice(
+                SWAP_NOTICES[code] || "Something went wrong. Please try again.",
+                "swap-notice",
+              );
+              if (code === "price_blocked" || code === "mode_changed") {
+                button.textContent = "Stopped";
+                return;
+              }
+            } else {
+              text("s-get", built.data.getAbout);
+              text("s-price", built.data.priceCheck);
+              button.textContent = "Approve in Phantom…";
+              stage = "sign";
+              var body;
+              var stdSend = std && std.features["solana:signAndSendTransaction"];
+              if (mode === "practice" && (stdSend || !std)) {
+                // Practice: Phantom signs and sends the devnet transaction itself (it may add a
+                // fee or safety step). Sabi then checks what landed on devnet.
+                var sentSig = null;
+                var sentRaw;
+                if (stdSend && account && built.data.transaction) {
+                  sentRaw = await stdSend.signAndSendTransaction({
+                    account: account,
+                    transaction: fromBase64(built.data.transaction),
+                    chain: "solana:devnet",
+                  });
+                  var firstSent = Array.isArray(sentRaw) ? sentRaw[0] : sentRaw;
+                  sentSig = signatureText(firstSent && firstSent.signature);
+                } else {
+                  if (!p) throw new Error("No Phantom provider for signAndSendTransaction");
+                  sentRaw = await p.request({
+                    method: "signAndSendTransaction",
+                    params: { message: built.data.message },
+                  });
+                  sentSig = signatureText(sentRaw && (sentRaw.signature || sentRaw));
+                }
+                // From here the transaction may be on its way: never invite a second approval.
+                submitted = true;
+                if (!sentSig) {
+                  report("send_result", null, shapeOf(sentRaw));
+                  throw new Error("No signature from Phantom");
+                }
+                body = { publicKey: publicKey, sentSignature: sentSig };
+              } else if (std && account && built.data.transaction) {
+                var out = await std.features["solana:signTransaction"].signTransaction({
+                  account: account,
+                  transaction: fromBase64(built.data.transaction),
+                  chain: mode === "live" ? "solana:mainnet" : "solana:devnet",
+                });
+                var first = Array.isArray(out) ? out[0] : out;
+                body =
+                  first && first.signedTransaction
+                    ? {
+                        publicKey: publicKey,
+                        signedTransaction: toBase64(new Uint8Array(first.signedTransaction)),
+                      }
+                    : null;
+                if (!body) report("sign_result", null, shapeOf(first));
+              } else {
+                if (!p) throw new Error("No Phantom provider for signTransaction");
+                var signed = await p.request({
+                  method: "signTransaction",
+                  params: { message: built.data.message },
+                });
+                body = signedBody(signed, publicKey);
+                if (!body) report("sign_result", null, shapeOf(signed));
+              }
+              if (!body) {
+                notice("Phantom didn't finish. Please try again. (code: result)", "swap-notice");
+              } else {
+                stage = "submit";
+                button.textContent = "Sending…";
+                submitted = true;
+                var res = await post("/submit", body);
+                if (res.ok) return swapFinished(true, res.data);
+                var err = res.data.error;
+                if (!err || err === "send_failed") return swapFinished(false, res.data);
+                if (body.sentSignature) {
+                  // Phantom already sent it: show "check WhatsApp", not "try again".
+                  report("submit_after_send", {
+                    code: err,
+                    message: "submit refused after Phantom sent",
+                  });
+                  throw new Error("submit failed after send");
+                }
+                if (ERRORS[err]) return fail(err);
+                submitted = false;
+                notice(
+                  (SWAP_NOTICES[err] || "Something went wrong. Please try again.") +
+                    " (code: submit/" +
+                    err +
+                    ")",
+                  "swap-notice",
+                );
+              }
+            }
+          } catch (e) {
+            if (e && (e.code === 4001 || /reject|cancel|denied/i.test(String(e.message)))) {
+              notice(
+                "You cancelled in Phantom. Nothing was sent. Tap Approve to try again while the link works.",
+                "swap-notice",
+              );
+            } else if (submitted) {
+              // The swap may have been sent: never invite a second one.
+              text("swap-done-title", "Check WhatsApp");
+              text(
+                "swap-done-text",
+                "We lost the connection while sending. Sabi will message you the result.",
+              );
+              document.getElementById("swap-done-icon").textContent = "⏳";
+              return show("swap-done");
+            } else if (e instanceof TypeError && stage !== "sign" && stage !== "connect") {
+              return fail("network");
+            } else {
+              var why = report(stage, e);
+              notice(
+                "Phantom didn't finish. Please try again. (code: " + stage + "/" + why + ")",
+                "swap-notice",
+              );
+            }
+          }
+          button.disabled = false;
+          button.textContent = "Approve in Phantom";
+        }
+
         function chooseNoProvider() {
           if (isPhone()) {
             document.getElementById("browse").href =
@@ -407,9 +852,19 @@
             return {};
           });
           if (!res.ok) return fail(data.error);
+          post("/open").catch(function () {});
+          if (data.kind === "swap") {
+            document.title = "Approve swap · Sabi";
+            showSwap(data);
+            // Phantom's older window.phantom.solana, or Phantom through the Wallet Standard.
+            if (!(await waitForProvider(1000)) && !standardPhantom()) return chooseNoProvider();
+            document.getElementById("approve").addEventListener("click", approve);
+            show("swap");
+            return;
+          }
+          document.title = "Connect wallet · Sabi";
           message = data.message || "";
           document.getElementById("message").textContent = message;
-          post("/open").catch(function () {});
           if (!(await waitForProvider(1000))) return chooseNoProvider();
           document.getElementById("connect").addEventListener("click", connect);
           show("ready");

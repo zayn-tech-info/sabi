@@ -1,6 +1,5 @@
 // Claude tools (SABI_PLAN.md Section 4.3). Every tool returns { ok, data, sources, error? }.
 // Numbers are formatted here (₦84,320 · $52.10 · +4.2%) so Claude copies them instead of doing maths.
-// Tools for features built in later issues answer "coming_soon" until then.
 import type Anthropic from "@anthropic-ai/sdk";
 import {
   CoinGeckoError,
@@ -10,6 +9,7 @@ import {
   type Source,
 } from "../clients/coingecko";
 import { HeliusError, type AccountKind, type HeliusClient } from "../clients/helius";
+import { JupiterError } from "../clients/jupiter";
 import {
   formatNaira,
   formatNairaCompact,
@@ -24,6 +24,7 @@ import type { ConnectLink } from "../actions/connect";
 import { fetchPortfolio } from "../tools/portfolio";
 import { checkTokenSafety, tokensBySymbol } from "../safety/check";
 import { formatAge } from "../safety/verdict";
+import { prepareSwap, type Resolver, type SwapDeps } from "../swap/prepare";
 
 export interface ToolContext {
   cg: CoinGeckoClient;
@@ -34,6 +35,8 @@ export interface ToolContext {
   saveWallet?: (address: string) => Promise<"saved" | "already_saved">;
   /** Makes a one-time connect-wallet link. Absent where no link can be made. */
   createConnectLink?: () => Promise<ConnectLink>;
+  /** Swap settings and link maker. Absent where swaps aren't offered. */
+  swap?: SwapDeps;
 }
 
 export interface ToolResult {
@@ -152,10 +155,6 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ].map((t) => ({ ...t, strict: true }) as Anthropic.Beta.BetaTool);
 
-const COMING_SOON: Record<string, string> = {
-  prepare_swap: "Safe swaps are still being built (coming soon).",
-};
-
 /** Runs one tool. Never throws: errors become { ok: false } so Claude can explain them. */
 export async function runTool(name: string, input: unknown, ctx: ToolContext): Promise<ToolResult> {
   try {
@@ -175,16 +174,18 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
         return await saveWallet(ctx, str(args.address));
       case "create_connect_link":
         return await connectLink(ctx);
+      case "prepare_swap":
+        return await prepareSwapTool(ctx, args);
       default:
-        if (name in COMING_SOON) {
-          return { ok: false, error: "coming_soon", message: COMING_SOON[name], sources: [] };
-        }
         return { ok: false, error: "unknown_tool", sources: [] };
     }
   } catch (err) {
     log.warn("tool_failed", {
       tool: name,
-      status: err instanceof CoinGeckoError || err instanceof HeliusError ? err.status : undefined,
+      status:
+        err instanceof CoinGeckoError || err instanceof HeliusError || err instanceof JupiterError
+          ? err.status
+          : undefined,
     });
     const message =
       err instanceof CoinGeckoError && err.status === 400
@@ -535,6 +536,47 @@ async function connectLink(ctx: ToolContext): Promise<ToolResult> {
     },
     sources: [],
   };
+}
+
+async function prepareSwapTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>,
+): Promise<ToolResult> {
+  const resolve: Resolver = async (query) => {
+    const r = await resolveToken(ctx, query);
+    const d = r.data as { candidates?: { address: string }[]; needsChoice?: boolean } | undefined;
+    if (!r.ok) {
+      return {
+        ok: false,
+        error: r.error ?? "not_found",
+        message: r.message ?? "Token not found.",
+        data: r.data,
+        sources: r.sources,
+      };
+    }
+    const first = d?.candidates?.[0]?.address;
+    if (d?.needsChoice || !first) {
+      return {
+        ok: false,
+        error: "needs_choice",
+        message:
+          "Several tokens use this name. Show the options and ask which one the user means, or ask for the token address. Warn that scammers copy names.",
+        data: d?.candidates,
+        sources: r.sources,
+      };
+    }
+    return { ok: true, mint: first, sources: r.sources };
+  };
+  return prepareSwap(
+    ctx,
+    {
+      from: str(args.from),
+      to: str(args.to),
+      amount: typeof args.amount === "number" ? args.amount : NaN,
+      amountCurrency: args.amountCurrency === "TOKEN" ? "TOKEN" : "NGN",
+    },
+    resolve,
+  );
 }
 
 // ---------- Helpers ----------
