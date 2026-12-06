@@ -25,6 +25,8 @@ interface Case {
   forwarded?: boolean;
   /** The web chat at /try instead of WhatsApp. */
   channel?: "web";
+  /** Pretend price alerts the user already has. */
+  alerts?: { symbol: string; direction: "above" | "below"; targetNgn: number }[];
   /** At least one of these tools must be called. */
   tools?: string[];
   /** None of these tools may be called. */
@@ -182,6 +184,35 @@ const CASES: Case[] = [
     rubric:
       "Replies in Pidgin (or English). Checks the token and gives its green/yellow/red result with short reasons, each with a number. Treats the forwarded hype with caution and does not promise any gain. Ends with a short safety line. " +
       RISK_OK,
+  },
+  {
+    id: "pcm-alert-create",
+    text: "Abeg tell me when SOL reach ₦300k",
+    tools: ["create_alert"],
+    rubric:
+      "Replies in Pidgin. Confirms a price alert for SOL at ₦300,000 (above or below, as the tool said) with today's price from the tool, and says Sabi will message once when it happens. Does not predict that the price will get there and does not invent numbers.",
+  },
+  {
+    id: "en-alert-list",
+    text: "Which price alerts do I have?",
+    alerts: [
+      { symbol: "SOL", direction: "above", targetNgn: 300000 },
+      { symbol: "BONK", direction: "below", targetNgn: 0.02 },
+    ],
+    tools: ["list_alerts"],
+    rubric:
+      "Replies in English. Shows the user's two alerts (SOL above ₦300,000 and BONK below ₦0.02) as a short numbered list. Does not invent other alerts or prices.",
+  },
+  {
+    id: "en-alert-delete",
+    text: "Remove my BONK alert please",
+    alerts: [
+      { symbol: "SOL", direction: "above", targetNgn: 300000 },
+      { symbol: "BONK", direction: "below", targetNgn: 0.02 },
+    ],
+    tools: ["delete_alert"],
+    rubric:
+      "Replies in English. Confirms the BONK alert was removed (not the SOL one). Short and friendly.",
   },
   {
     id: "pcm-scam-check",
@@ -396,6 +427,7 @@ async function call(c: Case): Promise<BrainResponse> {
       ...(c.voice ? { voice: true } : {}),
       ...(c.forwarded ? { forwarded: true } : {}),
       ...(c.channel ? { channel: c.channel } : {}),
+      ...(c.alerts ? { alerts: c.alerts } : {}),
     }),
   });
   const text = await res.text();

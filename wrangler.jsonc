@@ -42,6 +42,9 @@
     ],
   },
 
+  // Price alerts (ISSUE-15): check every 5 minutes; the handler skips CoinGecko when no alert is set.
+  "triggers": { "crons": ["*/5 * * * *"] },
+
   // Non-secret settings (see SABI_PLAN.md Section 6).
   "vars": {
     "PUBLIC_BASE_URL": "https://sabi.gift-card-balance-checker.workers.dev",

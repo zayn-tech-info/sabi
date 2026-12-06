@@ -16,6 +16,12 @@ import { SECRET_WARNING } from "../queue/consumer";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
 import { collectStats } from "../lib/stats";
+import type { SavedAlert } from "../alerts/store";
+import {
+  ALERT_TEMPLATE_LANGUAGE,
+  ALERT_TEMPLATE_NAME,
+  alertTemplateRequest,
+} from "../alerts/template";
 import { containsSecret } from "../lib/secrets";
 import { isValidSolanaAddress } from "../lib/solana";
 import { SpekoError, spekoFromEnv } from "../clients/speko";
@@ -55,6 +61,48 @@ interface Check {
 }
 
 /** GET /admin/smoke/helius?wallet=<address>&raw=1 — live Helius checks (read-only, no money moves). */
+/** GET /admin/smoke/template — does the price-alert template exist, and is it approved? */
+admin.get("/smoke/template", async (c) => {
+  const wa = new WhatsAppClient(whatsAppConfigFromEnv(c.env));
+  try {
+    const all = await wa.listTemplates(c.env.WHATSAPP_BUSINESS_ACCOUNT_ID);
+    const found = all.filter((t) => t.name === ALERT_TEMPLATE_NAME);
+    return c.json({ ok: true, name: ALERT_TEMPLATE_NAME, templates: found });
+  } catch (err) {
+    return c.json(templateError(err), 502);
+  }
+});
+
+/**
+ * POST /admin/smoke/template — submits the price-alert template for Meta's review (once). If it
+ * already exists in that language, only its status is returned.
+ */
+admin.post("/smoke/template", async (c) => {
+  const wa = new WhatsAppClient(whatsAppConfigFromEnv(c.env));
+  const waba = c.env.WHATSAPP_BUSINESS_ACCOUNT_ID;
+  try {
+    const existing = (await wa.listTemplates(waba)).find(
+      (t) => t.name === ALERT_TEMPLATE_NAME && t.language === ALERT_TEMPLATE_LANGUAGE,
+    );
+    if (existing) return c.json({ ok: true, created: false, template: existing });
+    const res = await wa.createTemplate(waba, alertTemplateRequest());
+    log.info("wa_template_submitted", { status: res.status, category: res.category });
+    return c.json({ ok: true, created: true, template: { name: ALERT_TEMPLATE_NAME, ...res } });
+  } catch (err) {
+    return c.json(templateError(err), 502);
+  }
+});
+
+function templateError(err: unknown) {
+  return {
+    ok: false,
+    status: err instanceof WhatsAppError ? err.status : undefined,
+    code: err instanceof WhatsAppError ? err.code : undefined,
+    // Meta's message (no token in it), e.g. a permission problem.
+    message: err instanceof Error ? err.message.slice(0, 300) : "error",
+  };
+}
+
 /** GET /admin/stats — usage numbers (counts only) for the demo and README: `npm run stats`. */
 admin.get("/stats", async (c) => c.json(await collectStats(c.env.DB)));
 
@@ -288,6 +336,30 @@ interface BrainRequest {
   channel?: unknown;
   /** Optional rubric: a Claude Haiku judge grades the reply against it. */
   rubric?: unknown;
+  /** Pretend alerts the user already has: [{symbol, direction, targetNgn}]. */
+  alerts?: unknown;
+}
+
+/** The eval's pretend alerts (nothing is read from the database). */
+function evalAlerts(raw: unknown): SavedAlert[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 5)
+    .flatMap((a: { symbol?: unknown; direction?: unknown; targetNgn?: unknown }, i) =>
+      typeof a?.symbol === "string" && typeof a.targetNgn === "number"
+        ? [
+            {
+              id: `EVAL${i}`,
+              tokenRef: `cg:${a.symbol.toLowerCase()}`,
+              name: a.symbol,
+              symbol: a.symbol,
+              direction: a.direction === "below" ? ("below" as const) : ("above" as const),
+              targetNgn: a.targetNgn,
+              expiresAt: Date.now() + 30 * 86_400_000,
+            },
+          ]
+        : [],
+    );
 }
 
 /**
@@ -347,6 +419,30 @@ admin.post("/brain", async (c) => {
           computerLink: page.toString(),
           expiresInMinutes: 10,
         };
+      },
+      // Alerts: real price lookup, nothing saved; the eval only checks the tool is used.
+      alerts: {
+        create: async (token, targetNgn) => ({
+          status: "created" as const,
+          alert: {
+            id: "EVAL",
+            tokenRef: token.tokenRef,
+            name: token.name,
+            symbol: token.symbol,
+            direction: targetNgn > token.priceNgn ? ("above" as const) : ("below" as const),
+            targetNgn,
+            expiresAt: Date.now() + 30 * 86_400_000,
+          },
+          active: 1,
+        }),
+        list: async () => evalAlerts(body.alerts),
+        remove: async (n) => {
+          const list = evalAlerts(body.alerts);
+          const alert = list[n - 1];
+          return alert
+            ? { status: "deleted" as const, alert, left: list.length - 1 }
+            : { status: "not_found" as const };
+        },
       },
       // Real prices, quotes and price guard; an example link (nothing saved) and no balance check.
       swap: {

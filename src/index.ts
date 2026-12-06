@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import landingPage from "../web/index.html";
+import { checkAlerts } from "./alerts/check";
 import { handleQueueBatch } from "./queue/consumer";
 import { actionsApi, servePage } from "./routes/actions";
 import { admin } from "./routes/admin";
@@ -41,4 +42,12 @@ app.onError((err, c) => {
 export default {
   fetch: app.fetch,
   queue: (batch, env) => handleQueueBatch(batch, env),
+  // Cron Trigger (every 5 minutes): price alerts.
+  scheduled: (_controller, env, ctx) => {
+    ctx.waitUntil(
+      checkAlerts(env).catch((err: unknown) =>
+        log.error("alerts_check_failed", { error: err instanceof Error ? err.name : "unknown" }),
+      ),
+    );
+  },
 } satisfies ExportedHandler<Env>;

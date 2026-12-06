@@ -14,6 +14,14 @@ export interface WhatsAppConfig {
 /** Biggest incoming file Sabi downloads (a few minutes of voice note is well under 1 MB). */
 export const MAX_MEDIA_BYTES = 10_000_000;
 
+export interface TemplateInfo {
+  id: string;
+  name: string;
+  status: string;
+  category: string;
+  language: string;
+}
+
 export class WhatsAppError extends Error {
   constructor(
     message: string,
@@ -35,6 +43,11 @@ export class WhatsAppError extends Error {
    */
   get outsideWindow(): boolean {
     return this.code === 131047;
+  }
+
+  /** 132001: the template doesn't exist in that language or isn't approved (yet). */
+  get templateNotReady(): boolean {
+    return this.code === 132001;
   }
 }
 
@@ -154,6 +167,34 @@ export class WhatsAppClient {
       },
     });
     return res.messages?.[0]?.id ?? "";
+  }
+
+  /** The account's message templates (name, status, category, language). Meta has no name filter. */
+  async listTemplates(wabaId: string): Promise<TemplateInfo[]> {
+    const out: TemplateInfo[] = [];
+    let path: string | null =
+      `/${wabaId}/message_templates?fields=name,status,category,language,id&limit=100`;
+    // A few pages at most: Sabi only has a handful of templates.
+    for (let page = 0; path && page < 5; page++) {
+      const res: {
+        data?: TemplateInfo[];
+        paging?: { cursors?: { after?: string }; next?: string };
+      } = await this.graph(path, { method: "GET" });
+      out.push(...(res.data ?? []));
+      const after = res.paging?.next ? res.paging.cursors?.after : undefined;
+      path = after
+        ? `/${wabaId}/message_templates?fields=name,status,category,language,id&limit=100&after=${encodeURIComponent(after)}`
+        : null;
+    }
+    return out;
+  }
+
+  /** Submits a template for Meta's review. Returns its id, status and (maybe changed) category. */
+  async createTemplate(
+    wabaId: string,
+    template: Record<string, unknown>,
+  ): Promise<{ id?: string; status?: string; category?: string }> {
+    return this.graph(`/${wabaId}/message_templates`, { method: "POST", json: template });
   }
 
   private postMessage(payload: Record<string, unknown>) {

@@ -5,6 +5,7 @@
 // calling Claude. Every turn is recorded as a brain_turn event for /admin/stats.
 import type Anthropic from "@anthropic-ai/sdk";
 import { createConnectLink } from "../actions/connect";
+import { createAlert, deleteAlert, listAlerts } from "../alerts/store";
 import { coinGeckoFromEnv, type CoinGeckoClient } from "../clients/coingecko";
 import { heliusFromEnv, type AccountKind, type HeliusClient } from "../clients/helius";
 import { getConfig } from "../lib/config";
@@ -120,6 +121,11 @@ export async function respond(
       },
       swap:
         deps.swap === undefined ? swapDepsFromEnv(env, args.userId, now) : (deps.swap ?? undefined),
+      alerts: {
+        create: (token, targetNgn) => createAlert(env.DB, args.userId, token, targetNgn, now()),
+        list: () => listAlerts(env.DB, args.userId, now()),
+        remove: (n) => deleteAlert(env.DB, args.userId, n, now()),
+      },
     },
   );
 
