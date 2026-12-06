@@ -21,6 +21,7 @@ import {
 import { log } from "../lib/logger";
 import { isValidSolanaAddress } from "../lib/solana";
 import type { ConnectLink } from "../actions/connect";
+import type { AlertToken, CreateResult, SavedAlert } from "../alerts/store";
 import { fetchPortfolio } from "../tools/portfolio";
 import { checkTokenSafety, tokensBySymbol } from "../safety/check";
 import { formatAge } from "../safety/verdict";
@@ -37,6 +38,16 @@ export interface ToolContext {
   createConnectLink?: () => Promise<ConnectLink>;
   /** Swap settings and link maker. Absent where swaps aren't offered. */
   swap?: SwapDeps;
+  /** The user's price alerts. Absent where alerts can't be saved. */
+  alerts?: AlertDeps;
+}
+
+export interface AlertDeps {
+  create: (token: AlertToken, targetNgn: number) => Promise<CreateResult>;
+  list: () => Promise<SavedAlert[]>;
+  remove: (
+    n: number,
+  ) => Promise<{ status: "deleted"; alert: SavedAlert; left: number } | { status: "not_found" }>;
 }
 
 export interface ToolResult {
@@ -148,6 +159,37 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
     },
   },
   {
+    name: "create_alert",
+    description:
+      "Sets a one-time price alert in naira: Sabi messages the user once when the coin reaches the target, then the alert ends (it also ends after 30 days). Call when the user asks to be told when a coin reaches a price. Convert amounts like ₦300k to 300000.",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: QUERY,
+        targetNgn: { type: "number", description: "The target price in naira, e.g. 300000." },
+      },
+      required: ["query", "targetNgn"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "list_alerts",
+    description:
+      "The user's active price alerts, numbered. Call when the user asks which alerts they have, or before deleting one when it's unclear which.",
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    name: "delete_alert",
+    description:
+      "Removes one of the user's price alerts by its number from list_alerts. Call list_alerts first if you don't know the number.",
+    input_schema: {
+      type: "object",
+      properties: { number: { type: "integer", description: "The alert's number (1, 2, …)." } },
+      required: ["number"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "create_connect_link",
     description:
       "Creates a one-time link (10 minutes) that opens a Sabi page in Phantom, where the user signs a free message to prove the wallet is theirs. Call when the user wants to connect or link a wallet.",
@@ -176,6 +218,12 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
         return await connectLink(ctx);
       case "prepare_swap":
         return await prepareSwapTool(ctx, args);
+      case "create_alert":
+        return await createAlertTool(ctx, str(args.query), Number(args.targetNgn));
+      case "list_alerts":
+        return await listAlertsTool(ctx);
+      case "delete_alert":
+        return await deleteAlertTool(ctx, Number(args.number));
       default:
         return { ok: false, error: "unknown_tool", sources: [] };
     }
@@ -589,6 +637,155 @@ export function bestMatch(coins: SearchCoin[], query: string): SearchCoin | null
   return [...exact].sort(
     (a, b) => (a.marketCapRank ?? Infinity) - (b.marketCapRank ?? Infinity),
   )[0]!;
+}
+
+// ---------- Price alerts ----------
+
+function alertsUnavailable(): ToolResult {
+  return {
+    ok: false,
+    error: "unavailable",
+    message: "Price alerts are not available here.",
+    sources: [],
+  };
+}
+
+function alertView(a: SavedAlert, i: number) {
+  return {
+    number: i + 1,
+    token: a.name === a.symbol ? a.symbol : `${a.name} (${a.symbol})`,
+    when: `${a.direction} ${formatNaira(a.targetNgn)}`,
+    endsOn: iso(a.expiresAt).slice(0, 10),
+  };
+}
+
+/** Finds the coin and today's naira price (the same lookup as get_price). */
+async function alertToken(
+  { cg }: ToolContext,
+  query: string,
+): Promise<{ token: AlertToken; sources: Source[] } | ToolResult> {
+  if (isValidSolanaAddress(query)) {
+    const [rate, prices, info] = await Promise.all([
+      cg.getNgnRate(),
+      cg.getOnchainPrices([query]),
+      cg.getOnchainToken(query).catch(() => null),
+    ]);
+    const usd = prices.data[query]?.priceUsd;
+    if (!usd) {
+      return {
+        ok: false,
+        error: "no_price",
+        message: "No price found for this token.",
+        sources: [prices.source],
+      };
+    }
+    const symbol = info?.data.symbol?.toUpperCase() || shortAddress(query);
+    return {
+      token: {
+        tokenRef: `sol:${query}`,
+        name: info?.data.name || symbol,
+        symbol,
+        priceNgn: usd * rate.data,
+      },
+      sources: [rate.source, prices.source],
+    };
+  }
+  const found = await cg.searchTokens(query);
+  const coin = bestMatch(found.data.coins, query);
+  if (!coin) {
+    return {
+      ok: false,
+      error: "not_found",
+      message: "No listed coin matches. Ask the user for the token address.",
+      sources: [found.source],
+    };
+  }
+  const prices = await cg.getSimplePrices([coin.id], ["ngn"]);
+  const ngn = prices.data[coin.id]?.ngn?.price;
+  if (!ngn) {
+    return {
+      ok: false,
+      error: "no_price",
+      message: "No price found for this coin.",
+      sources: [found.source, prices.source],
+    };
+  }
+  return {
+    token: {
+      tokenRef: `cg:${coin.id}`,
+      name: coin.name,
+      symbol: coin.symbol.toUpperCase(),
+      priceNgn: ngn,
+    },
+    sources: [found.source, prices.source],
+  };
+}
+
+async function createAlertTool(
+  ctx: ToolContext,
+  query: string,
+  targetNgn: number,
+): Promise<ToolResult> {
+  if (!ctx.alerts) return alertsUnavailable();
+  if (!query) return badQuery();
+  const found = await alertToken(ctx, query);
+  if (!("token" in found)) return found;
+  const { token, sources } = found;
+  const res = await ctx.alerts.create(token, targetNgn);
+  const priceNow = formatNaira(token.priceNgn);
+  if (res.status === "created" || res.status === "already_set") {
+    return {
+      ok: true,
+      data: {
+        status: res.status,
+        token: `${token.name} (${token.symbol})`,
+        priceNow,
+        alertWhen: `${res.alert.direction} ${formatNaira(res.alert.targetNgn)}`,
+        oneTime: true,
+        endsOn: iso(res.alert.expiresAt).slice(0, 10),
+        activeAlerts: res.active,
+      },
+      sources,
+    };
+  }
+  const messages: Record<string, string> = {
+    too_many:
+      "The user already has 5 active alerts (the most allowed). Offer to show or remove one.",
+    bad_target: "The target price must be a positive naira amount.",
+    too_far: `The target is more than 100 times away from today's price (${priceNow}). Ask the user to check the number.`,
+    at_price: `The target is the same as today's price (${priceNow}). Ask for a higher or lower target.`,
+  };
+  return {
+    ok: false,
+    error: res.status,
+    message: messages[res.status],
+    data: { priceNow },
+    sources,
+  };
+}
+
+async function listAlertsTool(ctx: ToolContext): Promise<ToolResult> {
+  if (!ctx.alerts) return alertsUnavailable();
+  const alerts = await ctx.alerts.list();
+  return { ok: true, data: { alerts: alerts.map(alertView), max: 5 }, sources: [] };
+}
+
+async function deleteAlertTool(ctx: ToolContext, n: number): Promise<ToolResult> {
+  if (!ctx.alerts) return alertsUnavailable();
+  const res = await ctx.alerts.remove(n);
+  if (res.status === "not_found") {
+    return {
+      ok: false,
+      error: "not_found",
+      message: "No active alert with that number. Call list_alerts to see the numbers.",
+      sources: [],
+    };
+  }
+  return {
+    ok: true,
+    data: { deleted: alertView(res.alert, n - 1), alertsLeft: res.left },
+    sources: [],
+  };
 }
 
 function str(v: unknown): string {

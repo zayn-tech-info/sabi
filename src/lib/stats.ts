@@ -24,6 +24,7 @@ export interface Stats {
     rateLimitNotices: number;
   };
   tokensToday: { day: string; input: number; output: number; calls: number; users: number };
+  alerts: { active: number; fired: number; byTemplate: number };
 }
 
 type Row = Record<string, unknown>;
@@ -33,57 +34,63 @@ export async function collectStats(db: D1Database, now = Date.now()): Promise<St
   const day = new Date(now).toISOString().slice(0, 10);
   const since24h = now - DAY_MS;
   const since7d = now - 7 * DAY_MS;
-  const [users, messages, tools, turns, events, wallets, swaps, tokens] = await db.batch<Row>([
-    db
-      .prepare(
-        `SELECT COUNT(*) AS total, SUM(wa_id IS NOT NULL) AS whatsapp, SUM(wa_id IS NULL) AS web,
+  const [users, messages, tools, turns, events, wallets, swaps, tokens, alerts] =
+    await db.batch<Row>([
+      db
+        .prepare(
+          `SELECT COUNT(*) AS total, SUM(wa_id IS NOT NULL) AS whatsapp, SUM(wa_id IS NULL) AS web,
                 SUM(last_seen_at >= ?1) AS active24h, SUM(last_seen_at >= ?2) AS active7d
          FROM users`,
-      )
-      .bind(since24h, since7d),
-    db
-      .prepare(
-        `SELECT direction, COUNT(*) AS total, SUM(created_at >= ?1) AS last24h,
+        )
+        .bind(since24h, since7d),
+      db
+        .prepare(
+          `SELECT direction, COUNT(*) AS total, SUM(created_at >= ?1) AS last24h,
                 SUM(kind = 'audio') AS voice
          FROM messages GROUP BY direction`,
-      )
-      .bind(since24h),
-    // WhatsApp turns log their tools in reply_sent (also before brain_turn existed); web turns
-    // only have brain_turn.
-    db.prepare(
-      `SELECT t.value AS tool, COUNT(*) AS n
+        )
+        .bind(since24h),
+      // WhatsApp turns log their tools in reply_sent (also before brain_turn existed); web turns
+      // only have brain_turn.
+      db.prepare(
+        `SELECT t.value AS tool, COUNT(*) AS n
        FROM events e, json_each(json_extract(e.props_json, '$.tools')) t
        WHERE e.name = 'reply_sent'
           OR (e.name = 'brain_turn' AND json_extract(e.props_json, '$.channel') = 'web')
        GROUP BY t.value`,
-    ),
-    db.prepare(
-      `SELECT json_extract(props_json, '$.outcome') AS outcome,
+      ),
+      db.prepare(
+        `SELECT json_extract(props_json, '$.outcome') AS outcome,
               json_extract(props_json, '$.channel') AS channel, COUNT(*) AS n
        FROM events WHERE name = 'brain_turn' GROUP BY 1, 2`,
-    ),
-    db.prepare(
-      `SELECT name, COUNT(*) AS n FROM events
+      ),
+      db.prepare(
+        `SELECT name, COUNT(*) AS n FROM events
        WHERE name IN ('secret_warning_sent', 'answer_failed', 'wa_delivery_failed',
                       'rate_limit_notice')
           OR (name = 'message_in' AND json_extract(props_json, '$.channel') = 'web'
               AND json_extract(props_json, '$.secretWarning') = 1)
        GROUP BY name`,
-    ),
-    db.prepare("SELECT COUNT(*) AS total, SUM(verified = 1) AS verified FROM wallets"),
-    db.prepare(
-      `SELECT COALESCE(json_extract(payload_json, '$.mode'), 'unknown') AS mode, status,
+      ),
+      db.prepare("SELECT COUNT(*) AS total, SUM(verified = 1) AS verified FROM wallets"),
+      db.prepare(
+        `SELECT COALESCE(json_extract(payload_json, '$.mode'), 'unknown') AS mode, status,
               COUNT(*) AS n
        FROM actions WHERE kind = 'swap' GROUP BY 1, 2`,
-    ),
-    db
-      .prepare(
-        `SELECT COALESCE(SUM(input_tokens), 0) AS input, COALESCE(SUM(output_tokens), 0) AS output,
+      ),
+      db
+        .prepare(
+          `SELECT COALESCE(SUM(input_tokens), 0) AS input, COALESCE(SUM(output_tokens), 0) AS output,
                 COALESCE(SUM(calls), 0) AS calls, COUNT(*) AS users
          FROM usage_daily WHERE day = ?`,
-      )
-      .bind(day),
-  ]);
+        )
+        .bind(day),
+      db.prepare(
+        `SELECT SUM(active = 1) AS active, SUM(last_triggered_at IS NOT NULL) AS fired,
+              SUM(sent_via = 'template') AS byTemplate
+       FROM alerts`,
+      ),
+    ]);
 
   const u = users!.results[0] ?? {};
   const byDir = new Map(messages!.results.map((r) => [r.direction, r]));
@@ -92,6 +99,7 @@ export async function collectStats(db: D1Database, now = Date.now()): Promise<St
   const ev = new Map(events!.results.map((r) => [r.name, n(r.n)]));
   const w = wallets!.results[0] ?? {};
   const t = tokens!.results[0] ?? {};
+  const al = alerts!.results[0] ?? {};
 
   return {
     at: new Date(now).toISOString(),
@@ -129,6 +137,7 @@ export async function collectStats(db: D1Database, now = Date.now()): Promise<St
       calls: n(t.calls),
       users: n(t.users),
     },
+    alerts: { active: n(al.active), fired: n(al.fired), byTemplate: n(al.byTemplate) },
   };
 }
 

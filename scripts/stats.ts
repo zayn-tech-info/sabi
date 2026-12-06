@@ -57,6 +57,9 @@ console.log(
   `Safety:    secret warnings ${s.safety.secretWarnings}, brain errors ${s.safety.answerFailed}, ` +
     `WhatsApp delivery failures ${s.safety.deliveryFailed}, slow-down notices ${s.safety.rateLimitNotices}`,
 );
+console.log(
+  `Alerts:    ${s.alerts.active} active, ${s.alerts.fired} fired (${s.alerts.byTemplate} by template)`,
+);
 const t = s.tokensToday;
 console.log(
   `Claude ${t.day}: ${t.input} in + ${t.output} out tokens, ${t.calls} calls, ${t.users} users`,

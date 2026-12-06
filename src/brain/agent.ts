@@ -70,6 +70,8 @@ export interface BrainDeps {
   createConnectLink?: ToolContext["createConnectLink"];
   /** Swap settings and link maker (prepare_swap tool). */
   swap?: ToolContext["swap"];
+  /** The user's price alerts (create_alert, list_alerts, delete_alert). */
+  alerts?: ToolContext["alerts"];
   now?: () => number;
 }
 
@@ -91,6 +93,7 @@ export async function runBrain(input: BrainInput, deps: BrainDeps): Promise<Brai
     saveWallet: deps.saveWallet,
     createConnectLink: deps.createConnectLink,
     swap: deps.swap,
+    alerts: deps.alerts,
   };
   const fail = (rounds: number): BrainResult => ({
     text: FALLBACK_REPLY[lang],

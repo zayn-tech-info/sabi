@@ -26,7 +26,8 @@
     "smoke:connect": "tsx scripts/smoke-connect.ts",
     "eval:brain": "tsx scripts/eval-brain.ts",
     "stats": "tsx scripts/stats.ts",
-    "smoke:speko": "tsx scripts/smoke-speko.ts"
+    "smoke:speko": "tsx scripts/smoke-speko.ts",
+    "smoke:template": "tsx scripts/smoke-template.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
