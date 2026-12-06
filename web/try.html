@@ -1127,9 +1127,37 @@
           });
         }
 
-        function scrollToEnd(el) {
-          var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-          el.scrollIntoView({ block: "end", behavior: reduce ? "auto" : "smooth" });
+        // Scrolling like a regular chat app. The composer is sticky at the bottom of the page, so
+        // "the bottom of the page" puts the newest message just above it, never behind it.
+        var topBar = document.querySelector(".top");
+        var composer = document.querySelector(".composer");
+        var atBottom = true;
+
+        function smooth() {
+          return !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+        }
+        function isNearBottom() {
+          var page = document.documentElement;
+          return window.innerHeight + window.scrollY >= page.scrollHeight - 80;
+        }
+        function scrollToBottom(animate) {
+          window.scrollTo({
+            top: document.documentElement.scrollHeight,
+            behavior: animate && smooth() ? "smooth" : "auto",
+          });
+        }
+
+        // A short answer: show it all above the composer. A long one: put the question just under
+        // the top bar, so the answer can be read from its first line.
+        function revealReply(youLi, sabiLi) {
+          var headerH = topBar.getBoundingClientRect().height;
+          var room = window.innerHeight - headerH - composer.getBoundingClientRect().height;
+          var span = sabiLi.getBoundingClientRect().bottom - youLi.getBoundingClientRect().top;
+          if (span <= room) return scrollToBottom(true);
+          window.scrollTo({
+            top: youLi.getBoundingClientRect().top + window.scrollY - headerH - 16,
+            behavior: smooth() ? "smooth" : "auto",
+          });
         }
 
         function showLog() {
@@ -1147,7 +1175,6 @@
           bubble.title = text;
           li.appendChild(bubble);
           log.appendChild(li);
-          scrollToEnd(li);
           return li;
         }
 
@@ -1194,7 +1221,6 @@
           row.appendChild(box);
           li.appendChild(row);
           log.appendChild(li);
-          scrollToEnd(li);
           return li;
         }
 
@@ -1208,7 +1234,6 @@
             '<span class="sr-only think-label"></span>';
           li.querySelector(".think-label").textContent = t("thinking");
           log.appendChild(li);
-          scrollToEnd(li);
           return li;
         }
 
@@ -1218,6 +1243,7 @@
             if (m.from === "sabi") addSabi(m.text);
             else addYou(m.text);
           });
+          scrollToBottom(false);
         }
 
         async function post(path, body) {
@@ -1239,8 +1265,9 @@
           send.disabled = true;
           input.value = "";
           resize();
-          addYou(q);
+          var you = addYou(q);
           var thinking = addThinking();
+          scrollToBottom(true);
           try {
             var res = await post("", { sessionId: sessionId, text: q, lang: lang });
             thinking.remove();
@@ -1255,10 +1282,10 @@
               save("sabi.session", sessionId);
             }
             // The server answered: show its reply. "Offline" is only for real network errors.
-            addSabi(res.data.reply || t("oops"));
+            revealReply(you, addSabi(res.data.reply || t("oops")));
           } catch (e) {
             thinking.remove();
-            addSabi(t("offline"));
+            revealReply(you, addSabi(t("offline")));
           }
           busy = false;
           send.disabled = false;
@@ -1292,6 +1319,20 @@
           }
         });
         input.addEventListener("input", resize);
+        // A growing text box or the phone keyboard must not cover the newest message, but only
+        // follow the bottom when the person is already there (not while they read older messages).
+        window.addEventListener(
+          "scroll",
+          function () {
+            atBottom = isNearBottom();
+          },
+          { passive: true },
+        );
+        function keepBottom() {
+          if (atBottom) scrollToBottom(false);
+        }
+        if (window.ResizeObserver) new ResizeObserver(keepBottom).observe(composer);
+        if (window.visualViewport) window.visualViewport.addEventListener("resize", keepBottom);
         var langButtons = document.querySelectorAll(".langs button");
         for (var i = 0; i < langButtons.length; i++) {
           langButtons[i].addEventListener("click", function (e) {
