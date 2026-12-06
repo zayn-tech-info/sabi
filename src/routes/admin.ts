@@ -61,6 +61,22 @@ interface Check {
 }
 
 /** GET /admin/smoke/helius?wallet=<address>&raw=1 — live Helius checks (read-only, no money moves). */
+/** GET /admin/smoke/phone — Sabi's public WhatsApp number and name (for the wa.me link). */
+admin.get("/smoke/phone", async (c) => {
+  const wa = new WhatsAppClient(whatsAppConfigFromEnv(c.env));
+  try {
+    const info = await wa.phoneInfo();
+    return c.json({
+      ok: true,
+      number: info.display_phone_number ?? null,
+      digits: (info.display_phone_number ?? "").replace(/\D/g, "") || null,
+      name: info.verified_name ?? null,
+    });
+  } catch (err) {
+    return c.json(templateError(err), 502);
+  }
+});
+
 /** GET /admin/smoke/template — does the price-alert template exist, and is it approved? */
 admin.get("/smoke/template", async (c) => {
   const wa = new WhatsAppClient(whatsAppConfigFromEnv(c.env));

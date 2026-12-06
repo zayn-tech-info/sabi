@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sabi privacy note</title>
+    <meta
+      name="description"
+      content="What Sabi stores, who helps run it, and how to delete your data."
+    />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --text: #111111;
+        --muted: #555555;
+        --line: #e6e6e6;
+        --soft: #f3f8f5;
+        --accent: #008751;
+        --radius: 10px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101412;
+          --text: #f2f2f2;
+          --muted: #b5bdb8;
+          --line: #2a312d;
+          --soft: #17201b;
+          --accent: #2fbf7f;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        line-height: 1.55;
+      }
+      main {
+        max-width: 620px;
+        margin: 0 auto;
+        padding: 32px 16px;
+      }
+      h1 {
+        font-size: 32px;
+        line-height: 1.2;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 28px 0 8px;
+      }
+      p,
+      li {
+        font-size: 16px;
+      }
+      ul {
+        padding-left: 20px;
+      }
+      li {
+        margin: 5px 0;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .box {
+        background: var(--soft);
+        border-radius: var(--radius);
+        padding: 14px 18px;
+      }
+      code {
+        font-family: inherit;
+        font-weight: 700;
+      }
+      a {
+        color: var(--accent);
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 36px;
+        padding-top: 16px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="/">← Sabi</a></p>
+      <h1>Privacy note</h1>
+      <p class="muted">Short and plain. Last updated December 2026.</p>
+
+      <h2>What Sabi stores</h2>
+      <ul>
+        <li>
+          Your WhatsApp number and WhatsApp name (web chat: no number, just a random session).
+        </li>
+        <li>
+          Your messages and Sabi's replies, so Sabi remembers the conversation. Voice notes are
+          turned into text; the audio is not kept.
+        </li>
+        <li>The language you write in (Pidgin, English or Yorùbá).</li>
+        <li>Wallet addresses you link. These are public on Solana anyway.</li>
+        <li>Your connect and swap links, swap results and price alerts.</li>
+        <li>
+          Simple usage counts (for example, how many messages a day), to keep Sabi running and fair.
+        </li>
+      </ul>
+
+      <h2>What Sabi never stores</h2>
+      <ul>
+        <li>
+          Your 12 secret words (seed phrase) or private key. If you send them by mistake, Sabi hides
+          them before saving anything and warns you.
+        </li>
+        <li>
+          Your money. Sabi never holds it, and nothing moves until you approve it in your own
+          Phantom wallet.
+        </li>
+      </ul>
+
+      <h2>Who helps run Sabi</h2>
+      <ul>
+        <li><strong>Meta (WhatsApp)</strong> carries the messages.</li>
+        <li><strong>Anthropic (Claude)</strong> reads your message and writes Sabi's reply.</li>
+        <li>
+          <strong>CoinGecko</strong> and <strong>Helius</strong> give prices and wallet data. They
+          only get public wallet addresses and coin names, never your number.
+        </li>
+        <li><strong>Jupiter</strong> gives swap prices.</li>
+        <li><strong>Speko</strong> turns voice notes into text and replies into voice.</li>
+        <li><strong>Cloudflare</strong> hosts Sabi and its database.</li>
+      </ul>
+      <p>Sabi does not sell your data or show you ads.</p>
+
+      <h2>Delete your data</h2>
+      <div class="box">
+        <p>
+          Send <code>delete my data</code> to Sabi on WhatsApp (or in the web chat). Sabi asks you
+          to confirm with <code>YES DELETE</code>. Then everything Sabi has about you is deleted:
+          messages, wallets, links, alerts and usage counts.
+        </p>
+        <p class="muted">
+          Meta keeps its own copy of WhatsApp chats under WhatsApp's rules. You can clear the chat
+          on your phone too.
+        </p>
+      </div>
+
+      <footer>{{ATTRIBUTION}} · Built on Solana · <a href="/">Home</a></footer>
+    </main>
+  </body>
+</html>

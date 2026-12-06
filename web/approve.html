@@ -195,6 +195,16 @@
       [hidden] {
         display: none !important;
       }
+      .credit {
+        border-top: 1px solid var(--line);
+        margin-top: 32px;
+        padding-top: 12px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .credit a {
+        color: inherit;
+      }
     </style>
   </head>
   <body>
@@ -307,6 +317,13 @@
         <h1 id="error-title">Something went wrong</h1>
         <p id="error-text" class="muted"></p>
       </section>
+
+      <!-- Naira amounts on this page come from CoinGecko prices. -->
+      <footer class="credit">
+        Data by
+        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>
+        · Built on Solana
+      </footer>
     </main>
 
     <script>

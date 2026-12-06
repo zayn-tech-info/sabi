@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sabi: the crypto friend that speaks your language</title>
+    <title>Sabi: the crypto friend wey sabi your language</title>
     <meta
       name="description"
-      content="Sabi is a WhatsApp assistant for Nigerians new to crypto: wallet value in naira, scam checks, safe swaps. In Pidgin, English or Yoruba."
+      content="Sabi is a WhatsApp assistant for Nigerians new to crypto: wallet value in naira, scam checks, safe swaps and price alerts. In Pidgin, English or Yoruba."
     />
     <style>
       :root {
@@ -14,8 +14,19 @@
         --text: #111111;
         --muted: #555555;
         --line: #e6e6e6;
+        --soft: #f3f8f5;
         --accent: #008751; /* Nigerian green */
-        --radius: 8px;
+        --radius: 10px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101412;
+          --text: #f2f2f2;
+          --muted: #b5bdb8;
+          --line: #2a312d;
+          --soft: #17201b;
+          --accent: #2fbf7f;
+        }
       }
       * {
         box-sizing: border-box;
@@ -33,45 +44,93 @@
         line-height: 1.5;
       }
       main {
-        max-width: 560px;
+        max-width: 620px;
         margin: 0 auto;
-        padding: 48px 16px;
-      }
-      .badge {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: var(--radius);
-        background: var(--accent);
-        color: #fff;
-        font-size: 14px;
-        font-weight: 600;
+        padding: 40px 16px 32px;
       }
       h1 {
         font-size: 40px;
-        margin: 16px 0 8px;
+        line-height: 1.15;
+        margin: 0 0 12px;
+      }
+      h2 {
+        font-size: 22px;
+        margin: 36px 0 12px;
       }
       .lead {
-        font-size: 20px;
+        font-size: 19px;
         margin: 0 0 24px;
+        color: var(--muted);
       }
-      ul {
-        list-style: none;
-        padding: 0;
-        margin: 0 0 24px;
-      }
-      li {
-        padding: 12px 16px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
         margin-bottom: 8px;
       }
-      .note {
+      .btn {
+        display: inline-block;
+        padding: 13px 20px;
+        border-radius: var(--radius);
+        background: var(--accent);
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+        border: 2px solid var(--accent);
+      }
+      .btn.secondary {
+        background: transparent;
+        color: var(--accent);
+      }
+      .small {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      @media (min-width: 560px) {
+        .cards {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      .card {
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+      }
+      .card strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .card span {
         color: var(--muted);
         font-size: 15px;
       }
+      .say {
+        display: block;
+        margin-top: 8px;
+        font-size: 14px;
+        font-style: italic;
+        color: var(--text);
+      }
+      .safe {
+        background: var(--soft);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+      }
+      .safe ul {
+        margin: 0;
+        padding-left: 20px;
+      }
+      .safe li {
+        margin: 6px 0;
+      }
       footer {
         border-top: 1px solid var(--line);
-        margin-top: 32px;
+        margin-top: 40px;
         padding-top: 16px;
         color: var(--muted);
         font-size: 14px;
@@ -79,38 +138,68 @@
       a {
         color: var(--accent);
       }
-      .btn {
-        display: inline-block;
-        margin: 4px 0 8px;
-        padding: 12px 18px;
-        border-radius: var(--radius);
-        background: var(--accent);
-        color: #fff;
-        font-weight: 600;
-        text-decoration: none;
-      }
     </style>
   </head>
   <body>
     <main>
-      <span class="badge">Coming soon</span>
-      <h1>Sabi</h1>
-      <p class="lead">The crypto friend that speaks your language.</p>
-      <ul>
-        <li>💰 See your Solana wallet's worth in <strong>naira</strong></li>
-        <li>🔍 Check if a coin is a scam <strong>before</strong> you buy</li>
-        <li>🔁 Swap safely, approved in your own Phantom wallet</li>
-        <li>🎙️ Text or voice note, in Pidgin, English or Yoruba</li>
-      </ul>
-      <p class="note">
-        Sabi never holds your money, your keys or your 12 secret words. Nothing moves without your
-        approval.
+      <h1>Sabi: the crypto friend wey sabi your language</h1>
+      <p class="lead">
+        See what your Solana wallet is worth in naira, check if a coin na scam before you buy, and
+        swap safely. On WhatsApp, in Pidgin, English or Yorùbá. Text or voice note.
       </p>
-      <a class="btn" href="/try">Try Sabi in your browser →</a>
-      <footer>
-        Data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko</a> · Built on
-        Solana
-      </footer>
+      <div class="actions">
+        <a class="btn" href="{{WHATSAPP_LINK}}" rel="noopener">Chat on WhatsApp</a>
+        <a class="btn secondary" href="/try">Try in your browser</a>
+      </div>
+      <p class="small">Free to use. No app to install: just send "Hi Sabi".</p>
+
+      <h2>What Sabi does</h2>
+      <div class="cards">
+        <div class="card">
+          <strong>💰 Your wallet in naira</strong>
+          <span
+            >Paste your wallet address or connect Phantom. Sabi shows what you hold and what it is
+            worth today.</span
+          >
+          <span class="say">"Wetin my wallet worth?"</span>
+        </div>
+        <div class="card">
+          <strong>🔍 Scam check: 🟢 🟡 🔴</strong>
+          <span
+            >Forward a coin from a group chat. Sabi checks who can print more, how much money is in
+            the pool and who holds it all.</span
+          >
+          <span class="say">"This coin na scam?"</span>
+        </div>
+        <div class="card">
+          <strong>🔁 Safe swaps</strong>
+          <span
+            >Sabi checks the price first and blocks bad deals. You approve every swap yourself in
+            your own Phantom wallet.</span
+          >
+          <span class="say">"Swap ₦5,000 of USDC to SOL"</span>
+        </div>
+        <div class="card">
+          <strong>🔔 Price alerts</strong>
+          <span>Sabi messages you once when a coin reaches your naira price.</span>
+          <span class="say">"Tell me when SOL reach ₦300k"</span>
+        </div>
+      </div>
+
+      <h2>How Sabi keeps you safe</h2>
+      <div class="safe">
+        <ul>
+          <li>
+            Sabi will <strong>never</strong> ask for your 12 secret words or private key. If you
+            send them by mistake, Sabi hides them and warns you.
+          </li>
+          <li>Sabi never holds your money. Nothing moves until you approve it in Phantom.</li>
+          <li>Every swap gets a price check, and very bad prices are blocked.</li>
+          <li>No investment advice: Sabi shows you facts and risks, and the decision is yours.</li>
+        </ul>
+      </div>
+
+      <footer>{{ATTRIBUTION}} · Built on Solana · <a href="/privacy">Privacy</a></footer>
     </main>
   </body>
 </html>
