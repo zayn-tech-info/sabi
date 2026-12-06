@@ -6,7 +6,7 @@ import { respond } from "../brain/respond";
 import { WhatsAppClient, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { handleInbound, type Answerer } from "../queue/consumer";
 import type { InboundJob } from "../queue/types";
-import { parseWebhook, type InboundMessage } from "../whatsapp/parse";
+import { failedStatusCodes, parseWebhook, type InboundMessage } from "../whatsapp/parse";
 import { verifySignature } from "../whatsapp/signature";
 
 // WhatsApp webhook. Meta wants a fast 200, so we only verify, save (dedupe) and enqueue here, then
@@ -27,7 +27,7 @@ whatsapp.get("/", (c) => {
   return c.text("Forbidden", 403);
 });
 
-// Meta calls this for every incoming message (and for delivery statuses, which we ignore).
+// Meta calls this for every incoming message and delivery status (only failed ones are logged).
 whatsapp.post("/", async (c) => {
   const raw = await c.req.text();
   const ok = await verifySignature(
@@ -78,6 +78,11 @@ whatsapp.post("/", async (c) => {
       log.error("wa_enqueue_failed");
       return c.text("Try again", 500);
     }
+  }
+  for (const code of failedStatusCodes(payload)) {
+    // 131047: outside the 24-hour window, only a template could reach the user now.
+    log.warn(code === 131047 ? "wa_outside_window" : "wa_delivery_failed", { code });
+    await trackEvent(c.env.DB, "wa_delivery_failed", { props: { code } });
   }
   if (queued || duplicates) log.info("wa_webhook", { queued, duplicates });
   if (jobs.length) startFastPath(c.env, jobs, executionCtxOf(c));

@@ -274,6 +274,7 @@
             thinking: "Sabi dey think…",
             safe: "🔒 Never type your 12 secret words or private key. Sabi no go ever ask for am.",
             offline: "I no fit reach Sabi. Check your internet and try again.",
+            oops: "Wahala small dey Sabi side 😅 Abeg try again in one minute.",
             chips: [
               "Wetin be SOL price?",
               "Check this token: " + BONK,
@@ -289,6 +290,7 @@
             thinking: "Sabi is thinking…",
             safe: "🔒 Never type your 12 secret words or private key. Sabi will never ask for them.",
             offline: "Couldn't reach Sabi. Check your internet and try again.",
+            oops: "Something went wrong on Sabi's side 😅 Please try again in a minute.",
             chips: [
               "What's the price of SOL in naira?",
               "Is this token safe? " + BONK,
@@ -304,6 +306,7 @@
             thinking: "Sabi ń ronú…",
             safe: "🔒 Má ṣe kọ ọ̀rọ̀ àṣírí 12 rẹ tàbí private key. Sabi kò ní béèrè fún wọn láé.",
             offline: "A kò rí Sabi. Ṣàyẹ̀wò íńtánẹ́ẹ̀tì rẹ kí o sì gbìyànjú lẹ́ẹ̀kan si.",
+            oops: "Ìṣòro díẹ̀ wà lọ́dọ̀ Sabi 😅 Ẹ jọ̀ọ́ ẹ gbìyànjú lẹ́ẹ̀kan sí i láìpẹ́.",
             chips: [
               "Èló ni SOL lónìí?",
               "Ṣé token yìí dára? " + BONK,
@@ -437,13 +440,14 @@
           add("you", q);
           var thinking = add("sabi", t("thinking"), "thinking");
           try {
-            var res = await post("", { sessionId: sessionId, text: q });
+            var res = await post("", { sessionId: sessionId, text: q, lang: lang });
             thinking.remove();
             if (res.data.sessionId) {
               sessionId = res.data.sessionId;
               save("sabi.session", sessionId);
             }
-            add("sabi", res.data.reply || t("offline"));
+            // The server answered: show its reply. "Offline" is only for real network errors.
+            add("sabi", res.data.reply || t("oops"));
           } catch (e) {
             thinking.remove();
             add("sabi", t("offline"));

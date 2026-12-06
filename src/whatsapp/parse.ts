@@ -111,3 +111,26 @@ function parseMessage(m: unknown): InboundMessage | null {
   }
   return { ...base, kind: "unsupported", rawType: type };
 }
+
+/**
+ * Error codes from "failed" delivery statuses (`value.statuses[].errors[].code`). WhatsApp reports
+ * some send errors only this way, after the send call already succeeded, e.g. 131047 when the
+ * user's last message is over 24 hours old. Nothing else from a status is read (no phone numbers).
+ */
+export function failedStatusCodes(payload: unknown): number[] {
+  if (!isObj(payload) || payload.object !== "whatsapp_business_account") return [];
+  const codes: number[] = [];
+  for (const entry of arr(payload.entry)) {
+    if (!isObj(entry)) continue;
+    for (const change of arr(entry.changes)) {
+      if (!isObj(change) || change.field !== "messages" || !isObj(change.value)) continue;
+      for (const s of arr(change.value.statuses)) {
+        if (!isObj(s) || s.status !== "failed") continue;
+        const errors = arr(s.errors).filter(isObj);
+        if (!errors.length) codes.push(0);
+        for (const e of errors) codes.push(typeof e.code === "number" ? e.code : 0);
+      }
+    }
+  }
+  return codes;
+}
