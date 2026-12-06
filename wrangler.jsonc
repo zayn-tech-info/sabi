@@ -67,5 +67,8 @@
     "WHATSAPP_PHONE_NUMBER_ID": "1411734262015695",
     "WHATSAPP_BUSINESS_ACCOUNT_ID": "1720150345717963",
     "WHATSAPP_GRAPH_VERSION": "v27.0",
+    // Sabi's public WhatsApp number, digits only (for the wa.me link on the landing page). Public on
+    // purpose: people need it to start a chat.
+    "WHATSAPP_DISPLAY_NUMBER": "2347059938471",
   },
 }

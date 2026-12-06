@@ -169,6 +169,13 @@ export class WhatsAppClient {
     return res.messages?.[0]?.id ?? "";
   }
 
+  /** The business number's public details (the number shown to users and the approved name). */
+  async phoneInfo(): Promise<{ display_phone_number?: string; verified_name?: string }> {
+    return this.graph(`/${this.cfg.phoneNumberId}?fields=display_phone_number,verified_name`, {
+      method: "GET",
+    });
+  }
+
   /** The account's message templates (name, status, category, language). Meta has no name filter. */
   async listTemplates(wabaId: string): Promise<TemplateInfo[]> {
     const out: TemplateInfo[] = [];

@@ -253,6 +253,7 @@
           >
           <span>Built on Solana</span>
           <a href="/">About Sabi</a>
+          <a href="/privacy">Privacy</a>
         </footer>
       </div>
     </main>
@@ -442,7 +443,13 @@
           try {
             var res = await post("", { sessionId: sessionId, text: q, lang: lang });
             thinking.remove();
-            if (res.data.sessionId) {
+            if (res.data.deleted) {
+              // "YES DELETE": the server deleted this user. Start fresh next time.
+              sessionId = null;
+              try {
+                localStorage.removeItem("sabi.session");
+              } catch (e) {}
+            } else if (res.data.sessionId) {
               sessionId = res.data.sessionId;
               save("sabi.session", sessionId);
             }

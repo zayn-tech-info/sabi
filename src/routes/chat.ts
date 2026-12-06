@@ -14,6 +14,7 @@ import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
 import { busyReply, secretWarning, slowDownReply } from "../lib/replies";
 import { containsSecret, redactSecrets } from "../lib/secrets";
+import { DELETE_REQUESTED_EVENT, handleDeleteCommand } from "../privacy/deleteData";
 import { PAGE_HEADERS } from "./actions";
 
 type Ctx = Context<{ Bindings: Env }>;
@@ -56,7 +57,8 @@ export function chatApi(
   });
 
   /**
-   * POST /api/chat — { sessionId?, text, lang? } → { sessionId, reply, language }. `lang` is the
+   * POST /api/chat — { sessionId?, text, lang? } → { sessionId, reply, language } (or
+   * { reply, deleted: true } after "YES DELETE"). `lang` is the
    * page's language button, used for fixed replies until Sabi knows the user's own language.
    */
   api.post("/", async (c) => {
@@ -103,6 +105,24 @@ export function chatApi(
     // A seed phrase or private key is never stored or sent to Claude.
     if (containsSecret(text)) {
       return c.json({ sessionId: session.sessionId, reply: secretWarning(lang), language: null });
+    }
+
+    // "delete my data" / "YES DELETE": handled here, never by Claude.
+    const del = await handleDeleteCommand(c.env.DB, session.userId, text, lang, "web", now);
+    if (del?.step === "deleted") {
+      // Session and user are gone: the page forgets its session id. Nothing is stored.
+      return c.json({ reply: del.reply, language: null, deleted: true });
+    }
+    if (del) {
+      await saveMessage(c.env.DB, session.userId, "in", text, now);
+      await saveMessage(c.env.DB, session.userId, "out", del.reply, Date.now());
+      if (del.step === "ask") {
+        await trackEvent(c.env.DB, DELETE_REQUESTED_EVENT, {
+          userId: session.userId,
+          props: { channel: "web" },
+        });
+      }
+      return c.json({ sessionId: session.sessionId, reply: del.reply, language: null });
     }
 
     const inId = `web:${crypto.randomUUID()}`;

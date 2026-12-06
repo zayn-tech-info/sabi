@@ -1,18 +1,19 @@
 import { Hono } from "hono";
-import landingPage from "../web/index.html";
 import { checkAlerts } from "./alerts/check";
 import { handleQueueBatch } from "./queue/consumer";
 import { actionsApi, servePage } from "./routes/actions";
 import { admin } from "./routes/admin";
 import { chatApi, serveTryPage } from "./routes/chat";
+import { serveLanding, servePrivacy } from "./routes/pages";
 import { log } from "./lib/logger";
 import { whatsapp } from "./routes/whatsapp";
 
 // The Sabi Worker: web pages, API routes, the WhatsApp webhook and the queue consumer.
 export const app = new Hono<{ Bindings: Env }>();
 
-// Landing page (placeholder until ISSUE-17).
-app.get("/", (c) => c.html(landingPage));
+// Landing page and privacy note.
+app.get("/", serveLanding);
+app.get("/privacy", servePrivacy);
 
 // Simple "is the server alive?" check.
 app.get("/health", (c) => c.json({ ok: true }));

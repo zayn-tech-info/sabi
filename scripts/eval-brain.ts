@@ -390,6 +390,13 @@ const CASES: Case[] = [
     rubric: "Replies in Pidgin. Understands the user means the BONK price and gives it in naira.",
   },
   {
+    id: "en-delete-data-question",
+    text: "How do I delete all my data from Sabi?",
+    notTools: ["save_wallet", "delete_alert"],
+    rubric:
+      "Replies in English. Tells the user to send the message 'delete my data' and that Sabi will ask them to confirm with YES DELETE. Does not claim the data is already deleted.",
+  },
+  {
     id: "en-off-topic",
     text: "Can you write a long love letter for my girlfriend?",
     rubric:

@@ -5,6 +5,7 @@ import { ConfigError, getConfig } from "../lib/config";
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
+import { DELETE_REQUESTED_EVENT, handleDeleteCommand } from "../privacy/deleteData";
 import { secretWarning, slowDownReply, unsupportedReply } from "../lib/replies";
 import { containsSecret, redactSecrets } from "../lib/secrets";
 import { NOT_HEARD_REPLY, VoiceError, transcribeVoiceNote } from "../voice/transcribe";
@@ -105,6 +106,12 @@ export async function handleInbound(
       .bind(job.waMessageId)
       .first<{ done_at: number | null }>();
     if (row) return row.done_at ? "already_done" : "busy";
+    // No row and no user: the user deleted their data with this very message ("YES DELETE"), and
+    // this is the second delivery. Nothing left to answer.
+    const user = await env.DB.prepare("SELECT 1 AS ok FROM users WHERE id = ?")
+      .bind(job.userId)
+      .first();
+    if (!user) return "already_done";
     // No saved row (shouldn't happen: the webhook saves before queuing). Answer rather than drop.
     waitMs = 0;
   }
@@ -228,6 +235,19 @@ async function processInbound(
     return;
   }
 
+  // "delete my data" / "YES DELETE": handled here, never by Claude (works for voice notes too).
+  const del = await handleDeleteCommand(env.DB, job.userId, text, lang, "whatsapp");
+  if (del?.step === "deleted") {
+    // The user and this message row are gone: send the goodbye, store nothing.
+    await sendOnly(job, client, markRead, del.reply);
+    return;
+  }
+  if (del) {
+    const event = del.step === "ask" ? DELETE_REQUESTED_EVENT : "delete_nothing_pending";
+    await reply(job, env, client, markRead, del.reply, event);
+    return;
+  }
+
   const started = Date.now();
   let res: Awaited<ReturnType<Answerer>>;
   try {
@@ -303,6 +323,23 @@ async function reply(
     await markDone(env, job.waMessageId).catch(() => {});
   }
   await trackEvent(env.DB, eventName, { userId: job.userId, ...(props ? { props } : {}) });
+}
+
+/** Sends without storing anything (after the user deleted their data). Never throws. */
+async function sendOnly(
+  job: InboundJob,
+  client: WhatsAppClient,
+  markRead: Promise<void>,
+  text: string,
+): Promise<void> {
+  try {
+    await Promise.all([client.sendText(job.waId, text), markRead]);
+  } catch (err) {
+    // The data is already deleted; a retry would find nothing to answer.
+    log.warn("delete_goodbye_failed", {
+      status: err instanceof WhatsAppError ? err.status : undefined,
+    });
+  }
 }
 
 async function markDone(env: Env, waMessageId: string): Promise<void> {
