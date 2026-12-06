@@ -4,202 +4,700 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sabi: the crypto friend wey sabi your language</title>
-    <meta
-      name="description"
-      content="Sabi is a WhatsApp assistant for Nigerians new to crypto: wallet value in naira, scam checks, safe swaps and price alerts. In Pidgin, English or Yoruba."
-    />
+    <meta name="description" content="Sabi is a WhatsApp assistant for Nigerians new to crypto: wallet value in naira, scam checks, safe swaps and price alerts. In Pidgin, English or Yorùbá." />
+    <meta name="theme-color" content="#0E1309" />
+    <link rel="icon" type="image/png" href="/assets/logo.v1.png" />
+    <link rel="preload" href="/assets/bricolage-latin.v1.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/geist-latin.v1.woff2" as="font" type="font/woff2" crossorigin />
     <style>
-      :root {
-        --bg: #ffffff;
-        --text: #111111;
-        --muted: #555555;
-        --line: #e6e6e6;
-        --soft: #f3f8f5;
-        --accent: #008751; /* Nigerian green */
-        --radius: 10px;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #101412;
-          --text: #f2f2f2;
-          --muted: #b5bdb8;
-          --line: #2a312d;
-          --soft: #17201b;
-          --accent: #2fbf7f;
-        }
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        font-family:
-          system-ui,
-          -apple-system,
-          "Segoe UI",
-          Roboto,
-          sans-serif;
-        line-height: 1.5;
-      }
-      main {
-        max-width: 620px;
-        margin: 0 auto;
-        padding: 40px 16px 32px;
-      }
-      h1 {
-        font-size: 40px;
-        line-height: 1.15;
-        margin: 0 0 12px;
-      }
-      h2 {
-        font-size: 22px;
-        margin: 36px 0 12px;
-      }
-      .lead {
-        font-size: 19px;
-        margin: 0 0 24px;
-        color: var(--muted);
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-bottom: 8px;
-      }
-      .btn {
-        display: inline-block;
-        padding: 13px 20px;
-        border-radius: var(--radius);
-        background: var(--accent);
-        color: #fff;
-        font-weight: 600;
-        text-decoration: none;
-        border: 2px solid var(--accent);
-      }
-      .btn.secondary {
-        background: transparent;
-        color: var(--accent);
-      }
-      .small {
-        color: var(--muted);
-        font-size: 14px;
-      }
-      .cards {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 10px;
-      }
-      @media (min-width: 560px) {
-        .cards {
-          grid-template-columns: 1fr 1fr;
-        }
-      }
-      .card {
-        padding: 14px 16px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-      }
-      .card strong {
-        display: block;
-        margin-bottom: 4px;
-      }
-      .card span {
-        color: var(--muted);
-        font-size: 15px;
-      }
-      .say {
-        display: block;
-        margin-top: 8px;
-        font-size: 14px;
-        font-style: italic;
-        color: var(--text);
-      }
-      .safe {
-        background: var(--soft);
-        border-radius: var(--radius);
-        padding: 16px 18px;
-      }
-      .safe ul {
-        margin: 0;
-        padding-left: 20px;
-      }
-      .safe li {
-        margin: 6px 0;
-      }
-      footer {
-        border-top: 1px solid var(--line);
-        margin-top: 40px;
-        padding-top: 16px;
-        color: var(--muted);
-        font-size: 14px;
-      }
-      a {
-        color: var(--accent);
-      }
+/* Fonts: self-hosted copies of the Google Fonts files from the design (licenses in /assets). */
+@font-face { font-family: "Bricolage Grotesque"; font-style: normal; font-weight: 500 800; font-stretch: 100%; font-display: swap; src: url("/assets/bricolage-latin-ext.v1.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Bricolage Grotesque"; font-style: normal; font-weight: 500 800; font-stretch: 100%; font-display: swap; src: url("/assets/bricolage-latin.v1.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/geist-vietnamese.v1.woff2") format("woff2"); unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB; }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/geist-latin-ext.v1.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/geist-latin.v1.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 400 600; font-display: swap; src: url("/assets/geist-mono-latin-ext.v1.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 400 600; font-display: swap; src: url("/assets/geist-mono-latin.v1.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* From the design (Sabi brand: lime #ADF802, ink #0E1309, paper #F5F7F0). */
+/* No global border-box: the design was laid out with the default content-box sizing. */
+html { background: #0E1309; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html, body { overflow-x: clip; }
+body { margin: 0; background: #0E1309; }
+img { max-width: 100%; }
+a { color: #ADF802; } a:hover { color: #C4FF3A; }
+.lines { background-image: linear-gradient(rgba(173,248,2,0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(173,248,2,0.055) 1px, transparent 1px); background-size: 72px 72px; background-position: center top; }
+.lines-m { background-image: linear-gradient(rgba(173,248,2,0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(173,248,2,0.055) 1px, transparent 1px); background-size: 48px 48px; background-position: center top; }
+.navlink:hover { color: #ADF802 !important; }
+.btn-lime:hover { background: #C4FF3A !important; color: #0E1309 !important; }
+.btn-ghost:hover { border-color: #ADF802 !important; color: #ADF802 !important; }
+.btn-ink:hover { background: #1E2717 !important; color: #ADF802 !important; }
+.btn-ink-ghost:hover { background: rgba(14,19,9,0.08) !important; color: #0E1309 !important; }
+@keyframes sabi-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee { animation: sabi-marquee 45s linear infinite; will-change: transform; }
+.marquee:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .marquee { animation: none; } }
+:focus-visible { outline: 2px solid #ADF802; outline-offset: 2px; }
+section[id] { scroll-margin-top: 16px; }
+
+/* One page, two layouts: the desktop board from 820px, the phone board below. */
+@media (max-width: 819px) { .v-desk { display: none; } }
+@media (min-width: 820px) { .v-mob { display: none; } }
+
+/* Phone menu (the design's menu button). */
+.mnav { position: relative; }
+.mnav summary::-webkit-details-marker { display: none; }
+.mnav-panel { position: absolute; right: 0; top: 52px; z-index: 20; width: 220px; padding: 8px; display: flex; flex-direction: column; background: #151C10; border: 1px solid #2A3522; border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.45); }
+.mnav-panel a { display: block; padding: 12px; border-radius: 8px; color: #F4F7EE; text-decoration: none; font-size: 16px; }
+.mnav-panel a:hover { background: #1E2717; color: #ADF802; }
+.mnav-panel a.mnav-cta { margin-top: 6px; background: #ADF802; color: #0E1309; font-weight: 600; text-align: center; }
+
     </style>
   </head>
   <body>
-    <main>
-      <h1>Sabi: the crypto friend wey sabi your language</h1>
-      <p class="lead">
-        See what your Solana wallet is worth in naira, check if a coin na scam before you buy, and
-        swap safely. On WhatsApp, in Pidgin, English or Yorùbá. Text or voice note.
-      </p>
-      <div class="actions">
-        <a class="btn" href="{{WHATSAPP_LINK}}" rel="noopener">Chat on WhatsApp</a>
-        <a class="btn secondary" href="/try">Try in your browser</a>
-      </div>
-      <p class="small">Free to use. No app to install: just send "Hi Sabi".</p>
+<div id="top"></div>
+<!-- Desktop and tablet (board "Landing page · Desktop") -->
+<div class="v-desk">
+<div style="width: 100%; background: #0E1309; color: #F4F7EE; font-family: 'Geist', system-ui, sans-serif; font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased">
 
-      <h2>What Sabi does</h2>
-      <div class="cards">
-        <div class="card">
-          <strong>💰 Your wallet in naira</strong>
-          <span
-            >Paste your wallet address or connect Phantom. Sabi shows what you hold and what it is
-            worth today.</span
-          >
-          <span class="say">"Wetin my wallet worth?"</span>
-        </div>
-        <div class="card">
-          <strong>🔍 Scam check: 🟢 🟡 🔴</strong>
-          <span
-            >Forward a coin from a group chat. Sabi checks who can print more, how much money is in
-            the pool and who holds it all.</span
-          >
-          <span class="say">"This coin na scam?"</span>
-        </div>
-        <div class="card">
-          <strong>🔁 Safe swaps</strong>
-          <span
-            >Sabi checks the price first and blocks bad deals. You approve every swap yourself in
-            your own Phantom wallet.</span
-          >
-          <span class="say">"Swap ₦5,000 of USDC to SOL"</span>
-        </div>
-        <div class="card">
-          <strong>🔔 Price alerts</strong>
-          <span>Sabi messages you once when a coin reaches your naira price.</span>
-          <span class="say">"Tell me when SOL reach ₦300k"</span>
-        </div>
-      </div>
+<!-- NAV + HERO -->
+<div class="lines" style="background-color: #0E1309; border-bottom: 1px solid #1E2717">
+<header style="max-width: 1240px; margin: 0 auto; padding: 20px 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap">
+<a href="#top" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #F4F7EE">
+<img width="256" height="256" decoding="async" src="/assets/logo.v1.png" alt="" style="width: 36px; height: 36px; border-radius: 8px; display: block">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.02em">Sabi</span>
+</a>
+<nav aria-label="Main" style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap; font-size: 15px">
+<a class="navlink" href="#features" style="color: #C9D2C0; text-decoration: none">Features</a>
+<a class="navlink" href="#how" style="color: #C9D2C0; text-decoration: none">How it works</a>
+<a class="navlink" href="#safety" style="color: #C9D2C0; text-decoration: none">Safety</a>
+<a class="navlink" href="/try" style="color: #C9D2C0; text-decoration: none">Try in browser</a>
+</nav>
+<a class="btn-lime" href="{{WHATSAPP_LINK}}" rel="noopener" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; background: #ADF802; color: #0E1309; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 20l1.1-4.6A8.4 8.4 0 1 1 21 11.5z"></path></svg>
+Chat on WhatsApp
+</a>
+</header>
 
-      <h2>How Sabi keeps you safe</h2>
-      <div class="safe">
-        <ul>
-          <li>
-            Sabi will <strong>never</strong> ask for your 12 secret words or private key. If you
-            send them by mistake, Sabi hides them and warns you.
-          </li>
-          <li>Sabi never holds your money. Nothing moves until you approve it in Phantom.</li>
-          <li>Every swap gets a price check, and very bad prices are blocked.</li>
-          <li>No investment advice: Sabi shows you facts and risks, and the decision is yours.</li>
-        </ul>
-      </div>
+<section style="max-width: 1240px; margin: 0 auto; padding: 64px 32px 104px; display: flex; flex-wrap: wrap; align-items: center; gap: 56px">
+<div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: clamp(46px, 5.8vw, 84px); line-height: 0.98; letter-spacing: -0.035em; color: #F4F7EE">The crypto friend wey <span style="color: #ADF802">sabi</span> your language.</h1>
+<p style="margin: 0; max-width: 560px; font-size: 20px; line-height: 1.55; color: #A3AE9A">See what your Solana wallet is worth in naira, check if a coin na scam before you buy, and swap safely. All on WhatsApp, in Pidgin, English or Yorùbá. Text or voice note.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a class="btn-lime" href="{{WHATSAPP_LINK}}" rel="noopener" style="display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 24px; background: #ADF802; color: #0E1309; border-radius: 10px; font-weight: 600; font-size: 17px; text-decoration: none">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 20l1.1-4.6A8.4 8.4 0 1 1 21 11.5z"></path></svg>
+Chat on WhatsApp
+</a>
+<a class="btn-ghost" href="/try" style="display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 22px; border: 1px solid #3A4732; color: #F4F7EE; border-radius: 10px; font-weight: 600; font-size: 17px; text-decoration: none">
+Try in your browser
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; font-size: 14px; color: #8F9A87">
+<span>Free to use</span>
+<span style="width: 4px; height: 4px; border-radius: 50%; background: #3A4732; display: block"></span>
+<span>No app to install</span>
+<span style="width: 4px; height: 4px; border-radius: 50%; background: #3A4732; display: block"></span>
+<span>Just send “Hi Sabi”</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding-top: 24px; border-top: 1px solid #1E2717; font-size: 14px; color: #A3AE9A">
+<span>Built on <strong style="color: #F4F7EE; font-weight: 600">Solana</strong></span>
+<span>Prices from <strong style="color: #F4F7EE; font-weight: 600">CoinGecko</strong></span>
+<span>Swaps signed in <strong style="color: #F4F7EE; font-weight: 600">Phantom</strong></span>
+</div>
+</div>
 
-      <footer>{{ATTRIBUTION}} · Built on Solana · <a href="/privacy">Privacy</a></footer>
-    </main>
+<div style="flex: 1 1 500px; min-width: 0; position: relative; height: 640px">
+<img width="1400" height="933" decoding="async" fetchpriority="high" src="/assets/hero-lagos.v1.webp" alt="A young woman smiling at her phone on a couch in Lagos" style="width: 100%; height: 100%; object-fit: cover; object-position: 62% center; border-radius: 12px; display: block">
+<div style="position: absolute; top: 20px; right: 20px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: #0E1309; border: 1px solid #2A3522; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.35)">
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: #FFE1DE; color: #9E1C12; font-weight: 600; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #E5372A; display: block"></span>Avoid</span>
+<div style="display: flex; flex-direction: column; line-height: 1.3">
+<span style="font-size: 14px; font-weight: 600; color: #F4F7EE">Scam check done</span>
+<span style="font-size: 12px; color: #A3AE9A">Creator fit still freeze your coins</span>
+</div>
+</div>
+<div style="position: absolute; left: 20px; bottom: 20px; width: 340px; max-width: calc(100% - 40px); background: #FFFFFF; color: #0E1309; border-radius: 12px; box-shadow: 0 20px 48px rgba(0,0,0,0.4); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #E3E8DB">
+<img width="256" height="256" decoding="async" src="/assets/logo.v1.png" alt="" style="width: 32px; height: 32px; border-radius: 8px; display: block">
+<div style="display: flex; flex-direction: column; line-height: 1.25; flex: 1">
+<span style="font-weight: 600; font-size: 14px">Sabi</span>
+<span style="font-size: 12px; color: #56604E">online</span>
+</div>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #56604E; padding: 3px 8px; border: 1px solid #E3E8DB; border-radius: 8px">Example</span>
+</div>
+<div style="padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #F5F7F0">
+<div style="align-self: flex-end; display: flex; align-items: center; gap: 8px; max-width: 86%; padding: 9px 12px; background: #DDF6B5; border-radius: 12px; font-size: 14px; line-height: 1.4">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F6000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+<span>“Sabi, wetin my wallet worth today?”</span>
+</div>
+<div style="align-self: flex-start; max-width: 92%; padding: 11px 13px; background: #FFFFFF; border-radius: 12px; font-size: 14px; line-height: 1.5; box-shadow: 0 1px 0 #E3E8DB">
+<div style="font-weight: 600">Your wallet worth ₦84,320 now</div>
+<div style="margin-top: 4px; color: #2E3528">SOL: ₦61,200 <span style="color: #3F6000; font-weight: 600">(up 4% today)</span></div>
+<div style="color: #2E3528">USDC: ₦23,120</div>
+<div style="margin-top: 6px; color: #2E3528">Your total don go up ₦2,410 since yesterday.</div>
+<div style="margin-top: 8px; font-size: 11px; color: #56604E">Data by CoinGecko</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+
+<!-- PHRASE STRIP -->
+<div aria-label="Things you can say to Sabi" style="background: #ADF802; color: #0E1309; overflow: hidden">
+<div class="marquee" style="display: flex; width: max-content; padding: 20px 0; white-space: nowrap; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 600; font-size: 22px; letter-spacing: -0.01em">
+<div style="display: flex; align-items: center; gap: 32px; padding-right: 32px; flex: none">
+<span>“Wetin my wallet worth?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“This coin na scam?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“Èló ni SOL lónìí?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“Swap ₦5,000 of USDC to SOL”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“Tell me when SOL reach ₦300k”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“Ṣé token yìí dára?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+</div>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: 32px; padding-right: 32px; flex: none">
+<span>“Wetin my wallet worth?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“This coin na scam?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“Èló ni SOL lónìí?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“Swap ₦5,000 of USDC to SOL”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“Tell me when SOL reach ₦300k”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+<span>“Ṣé token yìí dára?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 20px; width: auto; display: block">
+</div>
+</div>
+</div>
+
+<!-- FEATURES -->
+<section id="features" style="background: #F5F7F0; color: #0E1309">
+<div style="max-width: 1240px; margin: 0 auto; padding: 112px 32px; display: flex; flex-direction: column; gap: 56px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 64px">
+<div style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #3F6000">What Sabi does</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: clamp(36px, 4.2vw, 58px); line-height: 1.02; letter-spacing: -0.03em">One chat for your wallet, your coins and your safety.</h2>
+</div>
+<p style="flex: 0 1 400px; margin: 0; font-size: 18px; color: #56604E">No charts. No jargon. Ask the way you talk and Sabi answers with real numbers, in naira first.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<!-- Wallet card -->
+<article style="flex: 2 1 640px; min-width: 0; background: #0E1309; color: #F4F7EE; border-radius: 12px; padding: 36px; display: flex; flex-wrap: wrap; gap: 32px; align-items: stretch">
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<span style="width: 48px; height: 48px; border-radius: 10px; background: #ADF802; color: #0E1309; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"></rect><path d="M6 6V5a2 2 0 0 1 2-2h9M3 10h18M16 15h2"></path></svg>
+</span>
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 30px; line-height: 1.1; letter-spacing: -0.02em">Your wallet, in naira</h3>
+<p style="margin: 0; color: #A3AE9A">Paste your wallet address or connect Phantom. Sabi shows what you hold, what it is worth today and what moved the most.</p>
+<span style="margin-top: auto; align-self: flex-start; padding: 8px 12px; border: 1px solid #2A3522; border-radius: 8px; font-size: 15px; color: #DCE4D3; font-style: italic">“Wetin my wallet worth?”</span>
+</div>
+<div style="flex: 1 1 300px; min-width: 0; background: #151C10; border: 1px solid #2A3522; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<span style="font-size: 13px; color: #A3AE9A">Total value</span>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #A3AE9A; padding: 3px 8px; border: 1px solid #2A3522; border-radius: 8px">Example</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-family: 'Geist Mono', monospace; font-weight: 600; font-size: 44px; line-height: 1; letter-spacing: -0.03em; color: #ADF802">₦84,320</span>
+<span style="font-size: 14px; color: #C9D2C0">Up ₦2,410 since yesterday</span>
+</div>
+<div style="height: 1px; background: #2A3522"></div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 36px; height: 36px; border-radius: 50%; background: #1E2717; border: 1px solid #3A4732; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700">SOL</span>
+<div style="flex: 1; display: flex; flex-direction: column; line-height: 1.3"><span style="font-weight: 600">Solana</span><span style="font-size: 13px; color: #A3AE9A">Up 4% today</span></div>
+<span style="font-family: 'Geist Mono', monospace; font-weight: 500">₦61,200</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 36px; height: 36px; border-radius: 50%; background: #1E2717; border: 1px solid #3A4732; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700">USDC</span>
+<div style="flex: 1; display: flex; flex-direction: column; line-height: 1.3"><span style="font-weight: 600">USD Coin</span><span style="font-size: 13px; color: #A3AE9A">Digital dollar, steady price</span></div>
+<span style="font-family: 'Geist Mono', monospace; font-weight: 500">₦23,120</span>
+</div>
+<span style="font-size: 12px; color: #8F9A87">Data by CoinGecko</span>
+</div>
+</article>
+
+<!-- Scam card -->
+<article style="flex: 1 1 340px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 36px; display: flex; flex-direction: column; gap: 16px">
+<span style="width: 48px; height: 48px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg>
+</span>
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 30px; line-height: 1.1; letter-spacing: -0.02em">Scam check before you buy</h3>
+<p style="margin: 0; color: #56604E">Forward a coin from your group chat. Sabi checks who can print more, how much money is in the pool and who holds it all.</p>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #EEFCCB; color: #2F4A00; font-weight: 600; font-size: 15px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #5C9A00; display: block"></span>Looks okay</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #FFF1D1; color: #6E4300; font-weight: 600; font-size: 15px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #E89B00; display: block"></span>Be careful</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #FFE1DE; color: #9E1C12; font-weight: 600; font-size: 15px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #E5372A; display: block"></span>Avoid</div>
+</div>
+<span style="margin-top: auto; align-self: flex-start; padding: 8px 12px; border: 1px solid #E3E8DB; border-radius: 8px; font-size: 15px; color: #2E3528; font-style: italic">“This coin na scam?”</span>
+</article>
+
+<!-- Swap card -->
+<article style="flex: 1 1 340px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 36px; display: flex; flex-direction: column; gap: 16px">
+<span style="width: 48px; height: 48px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"></path></svg>
+</span>
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 30px; line-height: 1.1; letter-spacing: -0.02em">Safe swaps</h3>
+<p style="margin: 0; color: #56604E">Sabi checks the swap price against the CoinGecko market price and blocks bad deals. You approve every swap in your own Phantom wallet.</p>
+<div style="margin-top: 4px; border: 1px solid #E3E8DB; border-radius: 12px; overflow: hidden; font-size: 15px">
+<div style="display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #E3E8DB"><span style="color: #56604E">You pay</span><span style="font-weight: 600">₦5,000 in USDC</span></div>
+<div style="display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #E3E8DB"><span style="color: #56604E">You get</span><span style="font-weight: 600">SOL</span></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: #EEFCCB; color: #2F4A00; font-weight: 600">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>
+Price check passed
+</div>
+</div>
+<span style="margin-top: auto; align-self: flex-start; padding: 8px 12px; border: 1px solid #E3E8DB; border-radius: 8px; font-size: 15px; color: #2E3528; font-style: italic">“Swap ₦5,000 of USDC to SOL”</span>
+</article>
+
+<!-- Voice card -->
+<article style="flex: 1 1 340px; min-width: 0; min-height: 480px; position: relative; border-radius: 12px; overflow: hidden; background: #0E1309; color: #F4F7EE; display: flex; flex-direction: column; justify-content: flex-end">
+<img width="1400" height="933" decoding="async" loading="lazy" src="/assets/voice-zaria.v1.webp" alt="A young man listening to his phone with earphones on a street in Zaria" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% center; display: block">
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14,19,9,0) 30%, rgba(14,19,9,0.92) 78%)"></div>
+<div style="position: relative; padding: 32px; display: flex; flex-direction: column; gap: 14px">
+<div style="align-self: flex-start; display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #FFFFFF; color: #0E1309; border-radius: 12px">
+<span style="width: 32px; height: 32px; border-radius: 50%; background: #ADF802; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#0E1309"><path d="M8 5v14l11-7z"></path></svg>
+</span>
+<span aria-hidden="true" style="display: flex; align-items: center; gap: 3px; height: 24px">
+<span style="width: 3px; height: 8px; background: #0E1309; border-radius: 2px; display: block"></span><span style="width: 3px; height: 16px; background: #0E1309; border-radius: 2px; display: block"></span><span style="width: 3px; height: 22px; background: #0E1309; border-radius: 2px; display: block"></span><span style="width: 3px; height: 12px; background: #0E1309; border-radius: 2px; display: block"></span><span style="width: 3px; height: 18px; background: #0E1309; border-radius: 2px; display: block"></span><span style="width: 3px; height: 10px; background: #8F9A87; border-radius: 2px; display: block"></span><span style="width: 3px; height: 20px; background: #8F9A87; border-radius: 2px; display: block"></span><span style="width: 3px; height: 14px; background: #8F9A87; border-radius: 2px; display: block"></span><span style="width: 3px; height: 8px; background: #8F9A87; border-radius: 2px; display: block"></span><span style="width: 3px; height: 16px; background: #8F9A87; border-radius: 2px; display: block"></span>
+</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 13px; color: #56604E">0:07</span>
+</div>
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 30px; line-height: 1.1; letter-spacing: -0.02em">Send a voice note</h3>
+<p style="margin: 0; color: #DCE4D3">Talk the way you talk. Sabi replies by text and voice note, in Pidgin, English or Yorùbá.</p>
+</div>
+</article>
+
+<!-- Alerts card -->
+<article style="flex: 1 1 340px; min-width: 0; background: #ADF802; color: #0E1309; border-radius: 12px; padding: 36px; display: flex; flex-direction: column; gap: 16px">
+<span style="width: 48px; height: 48px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+</span>
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 30px; line-height: 1.1; letter-spacing: -0.02em">Naira price alerts</h3>
+<p style="margin: 0; color: #24300F">Set a price once. Sabi messages you on WhatsApp when the coin gets there.</p>
+<div style="margin-top: 4px; display: flex; align-items: center; gap: 12px; padding: 14px; background: #FFFFFF; border-radius: 12px; box-shadow: 0 8px 24px rgba(14,19,9,0.12)">
+<img width="256" height="256" decoding="async" src="/assets/logo.v1.png" alt="" style="width: 36px; height: 36px; border-radius: 8px; display: block">
+<div style="display: flex; flex-direction: column; line-height: 1.35; min-width: 0">
+<span style="font-weight: 600; font-size: 15px">SOL don reach your price</span>
+<span style="font-size: 13px; color: #56604E">You asked me to tell you. Na your call now.</span>
+</div>
+</div>
+<span style="margin-top: auto; align-self: flex-start; padding: 8px 12px; border: 1px solid rgba(14,19,9,0.25); border-radius: 8px; font-size: 15px; font-style: italic">“Tell me when SOL reach ₦300k”</span>
+</article>
+</div>
+</div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how" style="background: #FFFFFF; color: #0E1309">
+<div style="max-width: 1240px; margin: 0 auto; padding: 112px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 64px">
+<div style="flex: 1 1 480px; min-width: 0; position: relative; height: 600px">
+<img width="1400" height="933" decoding="async" loading="lazy" src="/assets/how-hands.v1.webp" alt="Hands holding a smartphone over a laptop keyboard" style="width: 100%; height: 100%; object-fit: cover; object-position: 40% center; border-radius: 12px; display: block">
+<div style="position: absolute; right: 20px; bottom: 20px; max-width: calc(100% - 40px); display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #0E1309; color: #F4F7EE; border-radius: 12px; font-size: 14px">
+<span style="width: 28px; height: 28px; border-radius: 8px; background: #ADF802; color: #0E1309; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>
+</span>
+Wallet connected. Read-only.
+</div>
+</div>
+<div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #3F6000">How it works</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: clamp(36px, 4.2vw, 58px); line-height: 1.02; letter-spacing: -0.03em">Start in one minute. No new app.</h2>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0">
+<li style="display: flex; gap: 20px; padding: 24px 0; border-top: 1px solid #E3E8DB">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 10px; background: #ADF802; color: #0E1309; font-family: 'Geist Mono', monospace; font-weight: 600; display: flex; align-items: center; justify-content: center">01</span>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 600; font-size: 20px">Say “Hi Sabi” on WhatsApp</span><span style="color: #56604E">Text or voice note. Sabi greets you in your language and shows you what it can do.</span></div>
+</li>
+<li style="display: flex; gap: 20px; padding: 24px 0; border-top: 1px solid #E3E8DB">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 10px; background: #ADF802; color: #0E1309; font-family: 'Geist Mono', monospace; font-weight: 600; display: flex; align-items: center; justify-content: center">02</span>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 600; font-size: 20px">Connect your wallet</span><span style="color: #56604E">Tap the link to connect Phantom, or just paste your Solana address. Sabi can look, but it can never touch.</span><span style="font-size: 14px; color: #56604E; padding: 8px 12px; background: #F5F7F0; border-radius: 8px; margin-top: 4px"><strong style="color: #0E1309">Phantom</strong> is a free app that keeps your crypto. Only you hold the keys.</span></div>
+</li>
+<li style="display: flex; gap: 20px; padding: 24px 0; border-top: 1px solid #E3E8DB; border-bottom: 1px solid #E3E8DB">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 10px; background: #ADF802; color: #0E1309; font-family: 'Geist Mono', monospace; font-weight: 600; display: flex; align-items: center; justify-content: center">03</span>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 600; font-size: 20px">Ask anything</span><span style="color: #56604E">Prices in naira, scam checks, swaps and alerts. You can ask about any coin without connecting a wallet.</span></div>
+</li>
+</ol>
+<a class="btn-ink" href="{{WHATSAPP_LINK}}" rel="noopener" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 24px; background: #0E1309; color: #ADF802; border-radius: 10px; font-weight: 600; font-size: 17px; text-decoration: none">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 20l1.1-4.6A8.4 8.4 0 1 1 21 11.5z"></path></svg>
+Say “Hi Sabi”
+</a>
+</div>
+</div>
+</section>
+
+<!-- SCAM SHOWCASE -->
+<section class="lines" style="background-color: #0E1309; color: #F4F7EE">
+<div style="max-width: 1240px; margin: 0 auto; padding: 112px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 64px">
+<div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #ADF802">Scam check</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: clamp(36px, 4.2vw, 58px); line-height: 1.02; letter-spacing: -0.03em">Somebody post coin for group? Check am first.</h2>
+<p style="margin: 0; max-width: 520px; font-size: 18px; color: #A3AE9A">Paste the token address or name. Sabi reads the coin’s data and tells you in plain words, with the reasons.</p>
+</div>
+<div style="background: #151C10; border: 1px solid #2A3522; border-radius: 12px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #2A3522">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; background: #FFE1DE; color: #9E1C12; font-weight: 600; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #E5372A; display: block"></span>Avoid</span>
+<span style="font-weight: 600; font-size: 18px">I go avoid this one.</span>
+</div>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #A3AE9A; padding: 3px 8px; border: 1px solid #2A3522; border-radius: 8px">Example</span>
+</div>
+<ul style="list-style: none; margin: 0; padding: 8px 20px; display: flex; flex-direction: column">
+<li style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #1E2717"><span style="flex: none; margin-top: 9px; width: 6px; height: 6px; border-radius: 50%; background: #FF7A6E; display: block"></span><span>The creator fit still freeze your coins <span style="color: #8F9A87">(freeze authority dey ON)</span></span></li>
+<li style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #1E2717"><span style="flex: none; margin-top: 9px; width: 6px; height: 6px; border-radius: 50%; background: #FF7A6E; display: block"></span><span>Only ₦4.1m ($2,600) liquidity, e hard to sell</span></li>
+<li style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #1E2717"><span style="flex: none; margin-top: 9px; width: 6px; height: 6px; border-radius: 50%; background: #FF7A6E; display: block"></span><span>Top 10 wallets hold 71% of all the coins</span></li>
+<li style="display: flex; gap: 12px; padding: 12px 0"><span style="flex: none; margin-top: 9px; width: 6px; height: 6px; border-radius: 50%; background: #FF7A6E; display: block"></span><span>The coin na 6 hours old</span></li>
+</ul>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 14px 20px; background: #1E2717; font-size: 14px; color: #C9D2C0">
+<span>Sabi no fit promise anything, but these na big red flags.</span>
+<span style="color: #8F9A87">Data by CoinGecko</span>
+</div>
+</div>
+</div>
+<div style="flex: 1 1 440px; min-width: 0; height: 640px">
+<img width="1400" height="1050" decoding="async" src="/assets/scam-ogun.v1.webp" alt="A smiling market trader selling peppers in an Ogun State market" style="width: 100%; height: 100%; object-fit: cover; object-position: 55% center; border-radius: 12px; display: block">
+</div>
+</div>
+</section>
+
+<!-- SAFETY -->
+<section id="safety" style="background: #F5F7F0; color: #0E1309">
+<div style="max-width: 1240px; margin: 0 auto; padding: 112px 32px; display: flex; flex-direction: column; gap: 56px">
+<div style="max-width: 760px; display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 14px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #3F6000">Safety</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: clamp(36px, 4.2vw, 58px); line-height: 1.02; letter-spacing: -0.03em">Your money stays your money.</h2>
+<p style="margin: 0; font-size: 18px; color: #56604E">Sabi never holds your money or your keys. It reads public data and prepares swaps that you approve yourself, in your own wallet.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 1 1 260px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-2.6 3.4M6.6 6.6A17 17 0 0 0 2.5 12S6 18 12 18a9.6 9.6 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg></span>
+<h3 style="margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3">Never asks for your 12 words</h3>
+<p style="margin: 0; font-size: 16px; color: #56604E">Sabi will never ask for your secret words or private key. Send them by mistake and Sabi hides them and warns you.</p>
+</div>
+<div style="flex: 1 1 260px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>
+<h3 style="margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3">Never holds your money</h3>
+<p style="margin: 0; font-size: 16px; color: #56604E">Nothing moves until you approve it in Phantom. Sabi can’t send, spend or swap on its own.</p>
+</div>
+<div style="flex: 1 1 260px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17A9.5 9.5 0 1 1 20.7 17"></path></svg></span>
+<h3 style="margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3">Price check on every swap</h3>
+<p style="margin: 0; font-size: 16px; color: #56604E">Every swap is compared with the CoinGecko market price. Very bad prices are blocked.</p>
+</div>
+<div style="flex: 1 1 260px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg></span>
+<h3 style="margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3">Facts, not advice</h3>
+<p style="margin: 0; font-size: 16px; color: #56604E">Sabi shows you the data and the risks. It never tells you to buy. Na your money, your decision.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- FINAL CTA -->
+<section id="chat" style="background: #ADF802; color: #0E1309">
+<div style="max-width: 1240px; margin: 0 auto; padding: 104px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 56px">
+<div style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: clamp(56px, 7.4vw, 112px); line-height: 0.92; letter-spacing: -0.045em">Say “Hi Sabi”.</h2>
+<p style="margin: 0; max-width: 480px; font-size: 20px; color: #24300F">Free, on WhatsApp, in the language you think in. Ask your first question in under a minute.</p>
+<div id="try" style="display: flex; flex-wrap: wrap; gap: 12px">
+<a class="btn-ink" href="{{WHATSAPP_LINK}}" rel="noopener" style="display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 26px; background: #0E1309; color: #ADF802; border-radius: 10px; font-weight: 600; font-size: 18px; text-decoration: none">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 20l1.1-4.6A8.4 8.4 0 1 1 21 11.5z"></path></svg>
+Chat on WhatsApp
+</a>
+<a class="btn-ink-ghost" href="/try" style="display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 24px; border: 1.5px solid #0E1309; color: #0E1309; border-radius: 10px; font-weight: 600; font-size: 18px; text-decoration: none">
+Try in your browser
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+</a>
+</div>
+</div>
+<div style="flex: 1 1 380px; min-width: 0; position: relative; height: 520px">
+<img width="933" height="1400" decoding="async" loading="lazy" src="/assets/cta-abuja.v1.webp" alt="A young woman in a cap holding her phone in Abuja" style="width: 100%; height: 100%; object-fit: cover; object-position: center 35%; border-radius: 12px; display: block">
+<div style="position: absolute; left: 20px; bottom: 20px; display: flex; gap: 8px; flex-wrap: wrap">
+<span style="padding: 8px 12px; background: #0E1309; color: #F4F7EE; border-radius: 8px; font-size: 14px; font-weight: 600">Pidgin</span>
+<span style="padding: 8px 12px; background: #0E1309; color: #F4F7EE; border-radius: 8px; font-size: 14px; font-weight: 600">English</span>
+<span style="padding: 8px 12px; background: #0E1309; color: #F4F7EE; border-radius: 8px; font-size: 14px; font-weight: 600">Yorùbá</span>
+</div>
+</div>
+</div>
+</section>
+
+<!-- FOOTER -->
+<footer style="background: #0E1309; color: #C9D2C0">
+<div style="max-width: 1240px; margin: 0 auto; padding: 64px 32px 40px; display: flex; flex-direction: column; gap: 48px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 14px; max-width: 360px">
+<div style="display: flex; align-items: center; gap: 10px">
+<img width="256" height="256" decoding="async" src="/assets/logo.v1.png" alt="" style="width: 36px; height: 36px; border-radius: 8px; display: block">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.02em; color: #F4F7EE">Sabi</span>
+</div>
+<p style="margin: 0; color: #A3AE9A">The crypto friend wey sabi your language.</p>
+</div>
+<nav aria-label="Footer" style="display: flex; flex-wrap: wrap; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8F9A87">Product</span>
+<a class="navlink" href="{{WHATSAPP_LINK}}" rel="noopener" style="color: #C9D2C0; text-decoration: none">Chat on WhatsApp</a>
+<a class="navlink" href="/try" style="color: #C9D2C0; text-decoration: none">Try in browser</a>
+<a class="navlink" href="#safety" style="color: #C9D2C0; text-decoration: none">Safety</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8F9A87">More</span>
+<a class="navlink" href="https://github.com/zayn-tech-info/sabi" rel="noopener" style="color: #C9D2C0; text-decoration: none">GitHub</a>
+<a class="navlink" href="/privacy" style="color: #C9D2C0; text-decoration: none">Privacy</a>
+</div>
+</nav>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; padding-top: 24px; border-top: 1px solid #1E2717; font-size: 14px; color: #8F9A87">
+<span>Prices and token data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener" style="color: #ADF802">CoinGecko</a> · Built on Solana</span>
+<span>Sabi gives information, not investment advice. © 2026 Sabi</span>
+</div>
+</div>
+</footer>
+</div>
+</div>
+<!-- Phone (board "Landing page · Mobile") -->
+<div class="v-mob">
+<div style="width: 100%; background: #0E1309; color: #F4F7EE; font-family: 'Geist', system-ui, sans-serif; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+<!-- NAV + HERO -->
+<div class="lines-m" style="background-color: #0E1309">
+<header style="padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<a href="#top" style="display: flex; align-items: center; gap: 8px; text-decoration: none; color: #F4F7EE">
+<img width="256" height="256" decoding="async" src="/assets/logo.v1.png" alt="" style="width: 32px; height: 32px; border-radius: 8px; display: block">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -0.02em">Sabi</span>
+</a>
+<details class="mnav"><summary aria-label="Menu" style="width: 44px; height: 44px; border: 1px solid #2A3522; background: #151C10; color: #F4F7EE; border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; list-style: none; box-sizing: border-box">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"></path></svg>
+</summary><nav aria-label="Main" class="mnav-panel"><a href="#m-features">Features</a><a href="#m-how">How it works</a><a href="#m-safety">Safety</a><a href="/try">Try in browser</a><a class="mnav-cta" href="{{WHATSAPP_LINK}}" rel="noopener">Chat on WhatsApp</a></nav></details>
+</header>
+<section style="padding: 28px 20px 40px; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 46px; line-height: 0.98; letter-spacing: -0.035em">The crypto friend wey <span style="color: #ADF802">sabi</span> your language.</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.55; color: #A3AE9A">See what your Solana wallet is worth in naira, check if a coin na scam before you buy, and swap safely. On WhatsApp, in Pidgin, English or Yorùbá.</p>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<a href="{{WHATSAPP_LINK}}" rel="noopener" style="display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; background: #ADF802; color: #0E1309; border-radius: 10px; font-weight: 600; font-size: 17px; text-decoration: none">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 20l1.1-4.6A8.4 8.4 0 1 1 21 11.5z"></path></svg>
+Chat on WhatsApp
+</a>
+<a href="/try" style="display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; border: 1px solid #3A4732; color: #F4F7EE; border-radius: 10px; font-weight: 600; font-size: 17px; text-decoration: none">Try in your browser</a>
+</div>
+<span style="font-size: 13px; color: #8F9A87; text-align: center">Free · No app to install · Just send “Hi Sabi”</span>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; padding-top: 16px; border-top: 1px solid #1E2717; font-size: 13px; color: #A3AE9A">
+<span>Built on <strong style="color: #F4F7EE; font-weight: 600">Solana</strong></span>
+<span>Prices from <strong style="color: #F4F7EE; font-weight: 600">CoinGecko</strong></span>
+</div>
+<div style="position: relative; height: 460px; margin-top: 6px">
+<img width="1400" height="933" decoding="async" fetchpriority="high" src="/assets/hero-lagos.v1.webp" alt="A young woman smiling at her phone on a couch in Lagos" style="width: 100%; height: 100%; object-fit: cover; object-position: 62% center; border-radius: 12px; display: block">
+<div style="position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #0E1309; border: 1px solid #2A3522; border-radius: 12px">
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; background: #FFE1DE; color: #9E1C12; font-weight: 600; font-size: 12px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #E5372A; display: block"></span>Avoid</span>
+<span style="font-size: 13px; font-weight: 600">Scam check done</span>
+</div>
+<div style="position: absolute; left: 12px; right: 12px; bottom: 12px; background: #FFFFFF; color: #0E1309; border-radius: 12px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #E3E8DB">
+<img width="256" height="256" decoding="async" src="/assets/logo.v1.png" alt="" style="width: 26px; height: 26px; border-radius: 8px; display: block">
+<span style="font-weight: 600; font-size: 14px; flex: 1">Sabi</span>
+<span style="font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #56604E; padding: 2px 7px; border: 1px solid #E3E8DB; border-radius: 8px">Example</span>
+</div>
+<div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: #F5F7F0; font-size: 13px; line-height: 1.45">
+<div style="align-self: flex-end; padding: 7px 10px; background: #DDF6B5; border-radius: 12px">“Wetin my wallet worth today?”</div>
+<div style="align-self: flex-start; padding: 9px 11px; background: #FFFFFF; border-radius: 12px; box-shadow: 0 1px 0 #E3E8DB">
+<div style="font-weight: 600">Your wallet worth ₦84,320 now</div>
+<div style="color: #2E3528">SOL: ₦61,200 <span style="color: #3F6000; font-weight: 600">(up 4% today)</span> · USDC: ₦23,120</div>
+<div style="margin-top: 4px; font-size: 11px; color: #56604E">Data by CoinGecko</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+
+<!-- PHRASE STRIP -->
+<div aria-label="Things you can say to Sabi" style="background: #ADF802; color: #0E1309; overflow: hidden">
+<div class="marquee" style="display: flex; width: max-content; padding: 14px 0; white-space: nowrap; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 600; font-size: 18px; letter-spacing: -0.01em">
+<div style="display: flex; align-items: center; gap: 18px; padding-right: 18px; flex: none">
+<span>“Wetin my wallet worth?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“This coin na scam?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“Èló ni SOL lónìí?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“Swap ₦5,000 of USDC to SOL”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“Tell me when SOL reach ₦300k”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“Ṣé token yìí dára?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+</div>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: 18px; padding-right: 18px; flex: none">
+<span>“Wetin my wallet worth?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“This coin na scam?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“Èló ni SOL lónìí?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“Swap ₦5,000 of USDC to SOL”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“Tell me when SOL reach ₦300k”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+<span>“Ṣé token yìí dára?”</span>
+<img width="223" height="256" decoding="async" src="/assets/mark.v1.png" alt="" style="height: 16px; width: auto; display: block">
+</div>
+</div>
+</div>
+
+<!-- FEATURES -->
+<section id="m-features" style="background: #F5F7F0; color: #0E1309; padding: 64px 20px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #3F6000">What Sabi does</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.04; letter-spacing: -0.03em">One chat for your wallet, your coins and your safety.</h2>
+<p style="margin: 0; color: #56604E">No charts. No jargon. Ask the way you talk, and get real numbers in naira first.</p>
+</div>
+
+<article style="background: #0E1309; color: #F4F7EE; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 10px; background: #ADF802; color: #0E1309; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"></rect><path d="M6 6V5a2 2 0 0 1 2-2h9M3 10h18M16 15h2"></path></svg></span>
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; letter-spacing: -0.02em">Your wallet, in naira</h3>
+<p style="margin: 0; color: #A3AE9A">Paste your address or connect Phantom. See what you hold and what it is worth today.</p>
+<div style="background: #151C10; border: 1px solid #2A3522; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; color: #A3AE9A">Total value</span><span style="font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #A3AE9A; padding: 2px 7px; border: 1px solid #2A3522; border-radius: 8px">Example</span></div>
+<span style="font-family: 'Geist Mono', monospace; font-weight: 600; font-size: 36px; line-height: 1; letter-spacing: -0.03em; color: #ADF802">₦84,320</span>
+<div style="display: flex; justify-content: space-between; font-size: 15px"><span>SOL <span style="color: #A3AE9A; font-size: 13px">· up 4% today</span></span><span style="font-family: 'Geist Mono', monospace">₦61,200</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 15px"><span>USDC</span><span style="font-family: 'Geist Mono', monospace">₦23,120</span></div>
+<span style="font-size: 11px; color: #8F9A87">Data by CoinGecko</span>
+</div>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path><path d="M9 12l2 2 4-4"></path></svg></span>
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; letter-spacing: -0.02em">Scam check before you buy</h3>
+<p style="margin: 0; color: #56604E">Forward a coin from your group chat. Sabi checks who can print more, the money in the pool and who holds it all.</p>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #EEFCCB; color: #2F4A00; font-weight: 600; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #5C9A00; display: block"></span>Looks okay</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #FFF1D1; color: #6E4300; font-weight: 600; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #E89B00; display: block"></span>Be careful</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: #FFE1DE; color: #9E1C12; font-weight: 600; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #E5372A; display: block"></span>Avoid</span>
+</div>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"></path></svg></span>
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; letter-spacing: -0.02em">Safe swaps</h3>
+<p style="margin: 0; color: #56604E">Sabi checks the price against CoinGecko and blocks bad deals. You approve every swap in your own Phantom wallet.</p>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #EEFCCB; color: #2F4A00; border-radius: 8px; font-weight: 600; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>Price check passed</div>
+</article>
+
+<article style="position: relative; min-height: 400px; border-radius: 12px; overflow: hidden; background: #0E1309; color: #F4F7EE; display: flex; flex-direction: column; justify-content: flex-end">
+<img width="1400" height="933" decoding="async" loading="lazy" src="/assets/voice-zaria.v1.webp" alt="A young man listening to his phone with earphones on a street in Zaria" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% center; display: block">
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14,19,9,0) 25%, rgba(14,19,9,0.92) 75%)"></div>
+<div style="position: relative; padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; letter-spacing: -0.02em">Send a voice note</h3>
+<p style="margin: 0; color: #DCE4D3">Sabi replies by text and voice note, in Pidgin, English or Yorùbá.</p>
+</div>
+</article>
+
+<article style="background: #ADF802; color: #0E1309; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<span style="width: 44px; height: 44px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg></span>
+<h3 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1; letter-spacing: -0.02em">Naira price alerts</h3>
+<p style="margin: 0; color: #24300F">Set a price once. Sabi messages you when the coin gets there.</p>
+<span style="align-self: flex-start; padding: 7px 11px; border: 1px solid rgba(14,19,9,0.25); border-radius: 8px; font-size: 14px; font-style: italic">“Tell me when SOL reach ₦300k”</span>
+</article>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="m-how" style="background: #FFFFFF; color: #0E1309; padding: 64px 20px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #3F6000">How it works</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.04; letter-spacing: -0.03em">Start in one minute. No new app.</h2>
+</div>
+<img width="1400" height="933" decoding="async" loading="lazy" src="/assets/how-hands.v1.webp" alt="Hands holding a smartphone over a laptop keyboard" style="width: 100%; height: 260px; object-fit: cover; border-radius: 12px; display: block">
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<li style="display: flex; gap: 16px; padding: 18px 0; border-top: 1px solid #E3E8DB"><span style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #ADF802; font-family: 'Geist Mono', monospace; font-weight: 600; display: flex; align-items: center; justify-content: center">01</span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 600; font-size: 18px">Say “Hi Sabi” on WhatsApp</span><span style="color: #56604E; font-size: 15px">Text or voice note. Sabi greets you in your language.</span></div></li>
+<li style="display: flex; gap: 16px; padding: 18px 0; border-top: 1px solid #E3E8DB"><span style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #ADF802; font-family: 'Geist Mono', monospace; font-weight: 600; display: flex; align-items: center; justify-content: center">02</span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 600; font-size: 18px">Connect your wallet</span><span style="color: #56604E; font-size: 15px">Connect Phantom or paste your Solana address. Sabi can look, never touch.</span></div></li>
+<li style="display: flex; gap: 16px; padding: 18px 0; border-top: 1px solid #E3E8DB; border-bottom: 1px solid #E3E8DB"><span style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #ADF802; font-family: 'Geist Mono', monospace; font-weight: 600; display: flex; align-items: center; justify-content: center">03</span><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 600; font-size: 18px">Ask anything</span><span style="color: #56604E; font-size: 15px">Prices, scam checks, swaps and alerts. No wallet needed to ask about a coin.</span></div></li>
+</ol>
+</section>
+
+<!-- SCAM SHOWCASE -->
+<section class="lines-m" style="background-color: #0E1309; color: #F4F7EE; padding: 64px 20px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #ADF802">Scam check</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.04; letter-spacing: -0.03em">Somebody post coin for group? Check am first.</h2>
+</div>
+<img width="1400" height="1050" decoding="async" src="/assets/scam-ogun.v1.webp" alt="A smiling market trader selling peppers in an Ogun State market" style="width: 100%; height: 280px; object-fit: cover; object-position: 55% center; border-radius: 12px; display: block">
+<div style="background: #151C10; border: 1px solid #2A3522; border-radius: 12px; overflow: hidden; font-size: 15px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #2A3522">
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 8px; background: #FFE1DE; color: #9E1C12; font-weight: 600; font-size: 13px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #E5372A; display: block"></span>Avoid</span>
+<span style="font-weight: 600; flex: 1">I go avoid this one.</span>
+<span style="font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #A3AE9A; padding: 2px 7px; border: 1px solid #2A3522; border-radius: 8px">Example</span>
+</div>
+<ul style="list-style: none; margin: 0; padding: 4px 16px; display: flex; flex-direction: column">
+<li style="padding: 10px 0; border-bottom: 1px solid #1E2717">The creator fit still freeze your coins</li>
+<li style="padding: 10px 0; border-bottom: 1px solid #1E2717">Only ₦4.1m ($2,600) liquidity, e hard to sell</li>
+<li style="padding: 10px 0; border-bottom: 1px solid #1E2717">Top 10 wallets hold 71% of all the coins</li>
+<li style="padding: 10px 0">The coin na 6 hours old</li>
+</ul>
+<div style="padding: 12px 16px; background: #1E2717; font-size: 13px; color: #C9D2C0">These na big red flags. · <span style="color: #8F9A87">Data by CoinGecko</span></div>
+</div>
+</section>
+
+<!-- SAFETY -->
+<section id="m-safety" style="background: #F5F7F0; color: #0E1309; padding: 64px 20px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #3F6000">Safety</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.04; letter-spacing: -0.03em">Your money stays your money.</h2>
+<p style="margin: 0; color: #56604E">Sabi never holds your money or your keys. You approve everything yourself.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 20px; display: flex; gap: 14px"><span style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-2.6 3.4M6.6 6.6A17 17 0 0 0 2.5 12S6 18 12 18a9.6 9.6 0 0 0 5.4-1.6"></path></svg></span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Never asks for your 12 words</span><span style="font-size: 15px; color: #56604E">Send them by mistake and Sabi hides them and warns you.</span></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 20px; display: flex; gap: 14px"><span style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Never holds your money</span><span style="font-size: 15px; color: #56604E">Nothing moves until you approve it in Phantom.</span></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 20px; display: flex; gap: 14px"><span style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17A9.5 9.5 0 1 1 20.7 17"></path></svg></span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Price check on every swap</span><span style="font-size: 15px; color: #56604E">Very bad prices are blocked.</span></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E3E8DB; border-radius: 12px; padding: 20px; display: flex; gap: 14px"><span style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #0E1309; color: #ADF802; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg></span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Facts, not advice</span><span style="font-size: 15px; color: #56604E">Na your money, your decision.</span></div></div>
+</div>
+</section>
+
+<!-- FINAL CTA -->
+<section id="m-chat" style="background: #ADF802; color: #0E1309; padding: 64px 20px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 60px; line-height: 0.92; letter-spacing: -0.045em">Say “Hi Sabi”.</h2>
+<p style="margin: 0; font-size: 17px; color: #24300F">Free, on WhatsApp, in the language you think in.</p>
+<div id="m-try" style="display: flex; flex-direction: column; gap: 10px">
+<a href="{{WHATSAPP_LINK}}" rel="noopener" style="display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; background: #0E1309; color: #ADF802; border-radius: 10px; font-weight: 600; font-size: 17px; text-decoration: none">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 20l1.1-4.6A8.4 8.4 0 1 1 21 11.5z"></path></svg>
+Chat on WhatsApp
+</a>
+<a href="/try" style="display: flex; align-items: center; justify-content: center; min-height: 54px; border: 1.5px solid #0E1309; color: #0E1309; border-radius: 10px; font-weight: 600; font-size: 17px; text-decoration: none">Try in your browser</a>
+</div>
+<div style="position: relative; height: 380px; margin-top: 8px">
+<img width="933" height="1400" decoding="async" loading="lazy" src="/assets/cta-abuja.v1.webp" alt="A young woman in a cap holding her phone in Abuja" style="width: 100%; height: 100%; object-fit: cover; object-position: center 35%; border-radius: 12px; display: block">
+<div style="position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px">
+<span style="padding: 6px 10px; background: #0E1309; color: #F4F7EE; border-radius: 8px; font-size: 13px; font-weight: 600">Pidgin</span>
+<span style="padding: 6px 10px; background: #0E1309; color: #F4F7EE; border-radius: 8px; font-size: 13px; font-weight: 600">English</span>
+<span style="padding: 6px 10px; background: #0E1309; color: #F4F7EE; border-radius: 8px; font-size: 13px; font-weight: 600">Yorùbá</span>
+</div>
+</div>
+</section>
+
+<!-- FOOTER -->
+<footer style="background: #0E1309; color: #C9D2C0; padding: 40px 20px 32px; display: flex; flex-direction: column; gap: 24px; font-size: 15px">
+<div style="display: flex; align-items: center; gap: 8px">
+<img width="256" height="256" decoding="async" src="/assets/logo.v1.png" alt="" style="width: 32px; height: 32px; border-radius: 8px; display: block">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; color: #F4F7EE">Sabi</span>
+</div>
+<nav aria-label="Footer" style="display: flex; flex-wrap: wrap; gap: 12px 24px">
+<a href="/try" style="color: #C9D2C0; text-decoration: none">Try in browser</a>
+<a href="/privacy" style="color: #C9D2C0; text-decoration: none">Privacy</a>
+<a href="https://github.com/zayn-tech-info/sabi" rel="noopener" style="color: #C9D2C0; text-decoration: none">GitHub</a>
+</nav>
+<div style="padding-top: 20px; border-top: 1px solid #1E2717; font-size: 13px; color: #8F9A87; display: flex; flex-direction: column; gap: 6px">
+<span>Prices and token data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener" style="color: #ADF802">CoinGecko</a> · Built on Solana</span>
+<span>Information, not investment advice. © 2026 Sabi</span>
+</div>
+</footer>
+</div>
+</div>
   </body>
 </html>

@@ -7,3 +7,5 @@ skills-lock.json
 worker-configuration.d.ts
 SABI_PLAN.md
 .claude/skills
+# Generated from the design file (pixel-matched); formatting it would change inline spacing.
+web/index.html

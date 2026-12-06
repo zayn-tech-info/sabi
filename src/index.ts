@@ -3,6 +3,7 @@ import { checkAlerts } from "./alerts/check";
 import { handleQueueBatch } from "./queue/consumer";
 import { actionsApi, servePage } from "./routes/actions";
 import { admin } from "./routes/admin";
+import { serveAsset } from "./routes/assets";
 import { chatApi, serveTryPage } from "./routes/chat";
 import { serveLanding, servePrivacy } from "./routes/pages";
 import { log } from "./lib/logger";
@@ -14,6 +15,8 @@ export const app = new Hono<{ Bindings: Env }>();
 // Landing page and privacy note.
 app.get("/", serveLanding);
 app.get("/privacy", servePrivacy);
+// Images and fonts for the pages.
+app.get("/assets/:name", serveAsset);
 
 // Simple "is the server alive?" check.
 app.get("/health", (c) => c.json({ ok: true }));

@@ -47,6 +47,7 @@ export const PAGE_HEADERS: Record<string, string> = {
     "script-src 'unsafe-inline'",
     "style-src 'unsafe-inline'",
     "img-src 'self' data:",
+    "font-src 'self'",
     "connect-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
