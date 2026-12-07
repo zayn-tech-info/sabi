@@ -2,37 +2,200 @@
 
 **The crypto friend wey sabi your language.**
 
-Sabi is a WhatsApp assistant for Nigerians who are new to crypto. Send a text or a voice note in
-**Pidgin, English or Yorùbá** and Sabi tells you what your Solana wallet is worth **in naira**,
-checks whether a token is a scam **before** you buy, and helps you swap safely. Every number
-comes from CoinGecko data, and every action is approved in your own Phantom wallet. Sabi never
-holds your money or your keys.
-
 **Try it:** [Chat on WhatsApp](https://wa.me/2347059938471?text=Hi%20Sabi) ·
 [Try in your browser](https://sabi.gift-card-balance-checker.workers.dev/try) (no WhatsApp
 needed) · [Website](https://sabi.gift-card-balance-checker.workers.dev) ·
 [Give feedback](https://sabi.gift-card-balance-checker.workers.dev/feedback)
 
-**Demo video:** coming soon (3 minutes).
-
-![Sabi's website](docs/img/landing.webp)
+**Demo video:** coming soon (3 minutes), together with Dolapo's own video.
 
 Built for the CoinGecko × Superteam **Long Tail** hackathon (Consumer Apps track), from 1 Dec 2026.
 
-## The problem
+## Dolapo's question
 
-Millions of Nigerians hear about crypto in WhatsApp groups. Most of what they meet is in English
-and in dollars, and the groups are full of "next 100x" tokens that turn out to be scams. A
-newcomer can't easily answer three simple questions:
+Dolapo is my friend. Her friends are into crypto, and when they're together, crypto is most of
+the conversation.
 
-1. **What is my wallet worth, in naira?**
-2. **Is this coin someone posted in the group a scam?**
-3. **How do I swap without getting a terrible price or being tricked?**
+Somebody drops a long string of letters in the group chat: "CA don land, ape in now before e
+fly!" Somebody else is shouting that SOL is pumping. One person swears a new memecoin "go 100x
+this week". Another one got rugged last month and is still vexed about it. There's talk of
+airdrops, gas fees, bags and "buy the dip", and the one rule everybody repeats without ever
+explaining it: _never share your seed phrase._
 
-Sabi answers them where people already are (WhatsApp), in the language they think in, with
-voice notes for people who prefer to talk.
+Dolapo would nod along. She wanted in, not to get rich overnight, but to understand. What is a
+rug pull? How do you know a coin is real? One of them just turned ₦50,000 into ₦200,000 on a
+memecoin. Was that luck, or something she could learn? And if it can go up that fast, how fast
+can it go down?
 
-## What Sabi does
+So she brought her questions to me. I build software, so she figured I'd know.
+
+> "Wetin be rug pull?"
+>
+> "Abeg check this coin wey dem drop for the group. E legit?"
+>
+> "If I put ₦20,000, how much SOL be that?"
+>
+> "My wallet don red. I don lose money?"
+
+The honest truth: I'm not a crypto person, and I was busy. Sometimes I replied hours later,
+when the group had already moved on to the next coin. Sometimes I sent her an article in English
+that was full of the same words she had just asked me about, with every number in dollars. A
+few times I just said "do your own research", which is what everybody says, and which helps
+nobody who doesn't know where to start.
+
+After a while, Dolapo stopped asking.
+
+She didn't lose money. She lost interest, and the feeling that this world was for people like
+her.
+
+## She's not the only one
+
+Dolapo isn't rare. All over Nigeria, young people are looking at crypto, because the naira keeps
+losing value, or because everyone around them seems to be in it. Most of them learn the way she
+did: in WhatsApp and Telegram groups, in English, in dollars, from people who are also guessing.
+Right next to the real coins sit the "double your money in 7 days" platforms, and tokens made
+only to be dumped on newcomers.
+
+What they need isn't another trading app. It's a patient friend who knows this stuff, answers
+right away, speaks their language, and can answer three questions honestly:
+
+1. **What is my money actually worth, in naira?**
+2. **Is this thing they posted in the group a scam?**
+3. **If I do buy, how do I do it without being cheated?**
+
+I couldn't be that friend for Dolapo. So I built one.
+
+## So I built Sabi
+
+_Sabi_ is Pidgin for "to know". Someone who sabi is someone who knows.
+
+Sabi lives on WhatsApp, where Dolapo already spends her day. You talk to it the way you'd talk
+to a friend: in **Pidgin, English or Yorùbá**, by text or by **voice note**. It answers in
+seconds, at 2am if need be, and it never gets tired of "small" questions.
+
+- Every price and every wallet total comes back **in naira**, from live CoinGecko data.
+- Paste a coin or a suspicious message and Sabi tells you 🟢, 🟡 or 🔴, and **why**, in plain
+  words.
+- It explains the jargon ("liquidity", "seed phrase", "rug pull") the way a person would.
+- It watches prices for you and messages you **once** when your price is reached.
+- When you're ready to swap, it shows the deal in naira, checks the price isn't a rip-off, and
+  lets **you** approve it in your own Phantom wallet.
+- It never holds your money, never asks for your keys, and never tells you what to buy. As Sabi
+  puts it: "Na your money, your decision."
+
+## Sabi in real chats
+
+These are real WhatsApp conversations with Sabi. My phone number and wallet address are blurred.
+Each one answers a question Dolapo once brought to me.
+
+### "Wetin SOL worth today?"
+
+Prices come back in naira first, with dollars beside them, the 24-hour change and where the
+numbers came from. Sabi also knows what a dollar is worth in naira today, which is the rate it
+uses for every naira figure.
+
+<img src="docs/img/wa-price.webp" alt="Asking 'Weyti sol worth today?' and getting the SOL price in naira and dollars, then the dollar rate in naira" width="280" />
+
+### "Abeg, I no wan type."
+
+Plenty of people would rather talk than type. Send a voice note and Sabi understands it, in
+Pidgin, English or Yorùbá, and replies (with a voice note back if you like). Here one voice note
+starts a casual chat, and another sets up two price alerts.
+
+<p>
+  <img src="docs/img/wa-voice-chat.webp" alt="Voice notes in Pidgin; Sabi answers 'I dey fine, I dey kampe!' and offers to check Alpha's price" width="280" />
+  <img src="docs/img/wa-voice-alert.webp" alt="A voice note asking for an alert near the current SOL price; Sabi sets one and explains why the other was too close" width="280" />
+</p>
+
+### "Ẹ jọ̀ọ́, sọ Yorùbá." (Please, speak Yorùbá.)
+
+Sabi answers in the language you use. The labels on the right are only for this README.
+
+<img src="docs/img/wa-yoruba.webp" alt="A greeting in Yorùbá; Sabi replies in Yorùbá, with English translations added beside each message" width="460" />
+
+### "Abeg check this one. E legit?"
+
+This is a real message that goes around Nigerian WhatsApp groups. Sabi doesn't just say "scam";
+it points at each trick: the bonus bait, the borrowed "UK FCA" name, the "team size" and
+"commission" (a pyramid), and the small first deposit. I blurred the scam's links here.
+
+<p>
+  <img src="docs/img/wa-scam-message.webp" alt="A forwarded 'mining platform' message promising up to 999 USDT" width="280" />
+  <img src="docs/img/wa-scam-verdict.webp" alt="Sabi: 'Abeg, no touch this one o. 🔴' with four plain reasons" width="280" />
+</p>
+
+For coins, Sabi runs a full token check: who can still print or freeze the coin, how much money
+is in its pool, how much the top 10 wallets hold, how old it is, and whether people can sell.
+Each check becomes 🟢, 🟡 or 🔴 with a reason, and the rules are fixed in code (see
+[Safety design](#safety-design)).
+
+<!-- WhatsApp screenshot of a token check (🟢/🟡/🔴) goes here. -->
+
+### "Tell me when e reach."
+
+Sabi watches the price every few minutes and messages you **one time** when it crosses your
+number, even if you haven't chatted in days. It won't set two alerts that would fire for the same
+thing.
+
+<p>
+  <img src="docs/img/wa-alerts-set.webp" alt="'Tell me when sol price don change'; Sabi sets alerts below ₦84,000 and above ₦90,000" width="280" />
+  <img src="docs/img/wa-alerts-fired.webp" alt="Two alerts arriving: 'SOL don reach ₦83,972 (your alert: below ₦84,000)'" width="280" />
+</p>
+
+### "How much my wallet worth?"
+
+Paste a wallet address, or connect your wallet once by signing in Phantom, and Sabi adds up
+everything inside it in naira, with the change since yesterday. Sabi can only look. It can never
+move anything.
+
+<p>
+  <img src="docs/img/wa-wallet-paste.webp" alt="Pasting a wallet address; Sabi shows the total ₦257.18 and asks whether to link it" width="280" />
+  <img src="docs/img/wa-wallet-connected.webp" alt="'Wallet connected ✅', then 'Wetin my wallet worth guy 😂' and the total in naira" width="280" />
+</p>
+
+### "How I go buy am?"
+
+A swap never happens inside the chat. Sabi shows the deal in naira, checks the price against the
+market (this one was 2% worse than the market, so it gets ⚠️), and sends a one-time link that
+opens in Phantom. You read the summary there and approve it yourself. These shots are from
+practice mode on Solana's test network, so no real money moved.
+
+<p>
+  <img src="docs/img/wa-swap-link.webp" alt="'Can you help me swap ₦5000 worth of USDC to SOL?'; Sabi shows the amounts, a price check and one-time links" width="280" />
+  <img src="docs/img/wa-swap-done.webp" alt="'Practice swap done ✅ (devnet, no real money moved)' with a receipt link" width="280" />
+</p>
+
+<p>
+  <img src="docs/img/approve-swap.webp" alt="The approve page in Phantom: the swap in naira, the price check, and an Approve button" width="280" />
+</p>
+
+### "Abeg STOP!"
+
+The one rule Dolapo's friends never explained, Sabi enforces. If anyone sends something that
+looks like their 12 secret words or a private key, Sabi warns them straight away. It never saves
+the words and never passes them to the AI.
+
+<img src="docs/img/wa-seed-warning.webp" alt="A test seed phrase is sent; Sabi replies 'Abeg STOP! Never send your 12 secret words…'" width="280" />
+
+### No WhatsApp?
+
+Judges and anyone else can use the same Sabi in the browser at
+[`/try`](https://sabi.gift-card-balance-checker.workers.dev/try), in light or dark, starting from
+[the website](https://sabi.gift-card-balance-checker.workers.dev).
+
+![Sabi's website](docs/img/landing.webp)
+
+<p>
+  <img src="docs/img/chat-scam-check.webp" alt="Sabi's web chat answering a scam check" width="620" />
+  <img src="docs/img/chat-phone-light.webp" alt="Sabi's web chat on a phone, light theme" width="190" />
+</p>
+
+## Dolapo's turn
+
+Dolapo has agreed to record a video of her own experience with Sabi. It will be linked here,
+next to the demo.
+
+## Everything Sabi does, at a glance
 
 | Feature             | What you send                                                    | What you get                                                                                                          |
 | ------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -45,12 +208,9 @@ voice notes for people who prefer to talk.
 | **Web chat**        | [`/try`](https://sabi.gift-card-balance-checker.workers.dev/try) | The same brain and tools in the browser, light or dark                                                                |
 | **Delete my data**  | "delete my data", then "YES DELETE"                              | Everything Sabi stored about you is deleted                                                                           |
 
-<p>
-  <img src="docs/img/chat-scam-check.webp" alt="Sabi's web chat answering a scam check" width="620" />
-  <img src="docs/img/chat-phone-light.webp" alt="Sabi's web chat on a phone, light theme" width="190" />
-</p>
+## Under the hood
 
-<!-- WhatsApp screenshots (welcome, wallet worth, token check, swap done) go here. -->
+The rest of this README is for builders and judges who want to see how Sabi works.
 
 ## How it works
 
