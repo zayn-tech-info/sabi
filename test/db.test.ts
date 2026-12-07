@@ -10,6 +10,7 @@ describe("database schema", () => {
       "actions",
       "alerts",
       "events",
+      "feedback",
       "messages",
       "rate_limits",
       "usage_daily",

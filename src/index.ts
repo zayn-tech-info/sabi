@@ -4,6 +4,7 @@ import { handleQueueBatch } from "./queue/consumer";
 import { actionsApi, servePage } from "./routes/actions";
 import { admin } from "./routes/admin";
 import { serveAsset } from "./routes/assets";
+import { feedbackApi, serveFeedbackPage } from "./routes/feedback";
 import { chatApi, serveTryPage } from "./routes/chat";
 import { serveLanding, servePrivacy } from "./routes/pages";
 import { log } from "./lib/logger";
@@ -31,6 +32,10 @@ app.route("/api/actions", actionsApi);
 // Web chat for people without WhatsApp (judges): the page and its API.
 app.get("/try", serveTryPage);
 app.route("/api/chat", chatApi());
+
+// Tester feedback (ISSUE-16): the form and its API.
+app.get("/feedback", serveFeedbackPage);
+app.route("/api/feedback", feedbackApi());
 
 // Admin-only live checks (locked by the ADMIN_TOKEN secret; 404 when it is not set).
 app.route("/admin", admin);

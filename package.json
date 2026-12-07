@@ -26,6 +26,7 @@
     "smoke:connect": "tsx scripts/smoke-connect.ts",
     "eval:brain": "tsx scripts/eval-brain.ts",
     "stats": "tsx scripts/stats.ts",
+    "report": "tsx scripts/report.ts",
     "smoke:speko": "tsx scripts/smoke-speko.ts",
     "smoke:template": "tsx scripts/smoke-template.ts"
   },
