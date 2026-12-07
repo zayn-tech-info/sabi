@@ -7,7 +7,8 @@
 needed) · [Website](https://sabi.gift-card-balance-checker.workers.dev) ·
 [Give feedback](https://sabi.gift-card-balance-checker.workers.dev/feedback)
 
-**Demo video:** coming soon (3 minutes), together with Dolapo's own video.
+**Demo video:** coming soon (3 minutes), together with Dolapo's own video. The submission texts are
+in [`docs/submission.md`](docs/submission.md).
 
 Built for the CoinGecko × Superteam **Long Tail** hackathon (Consumer Apps track), from 1 Dec 2026.
 

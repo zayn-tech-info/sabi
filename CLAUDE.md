@@ -30,8 +30,36 @@
   (umask 077), `wrangler secret put ADMIN_TOKEN < file`, then `ADMIN_TOKEN="$(cat file)" npm run smoke:helius`.
 - **Claude brain** (`src/brain/`): main model `claude-sonnet-5-5`, language detection and eval judge
   `claude-haiku-5-5` (plan Section 5.1). `ANTHROPIC_API_KEY` lives only in Cloudflare, so the eval runs
-  through the Worker: `ADMIN_TOKEN=... npm run eval:brain` (`POST /admin/brain`, ~21 cases, costs cents).
+  through the Worker: `ADMIN_TOKEN=... npm run eval:brain` (`POST /admin/brain`, 43 cases, costs cents).
   It must pass before merging brain or prompt changes.
 - **WhatsApp:** Graph API `v27.0` (newest working on 2026-12-03). Webhook `/webhooks/whatsapp`;
   the `WHATSAPP_VERIFY_TOKEN` value is never posted on GitHub (public repo).
 - **npm quirk:** some installs hit an npm bug (`reading 'edgesOut'`); `--legacy-peer-deps` works.
+
+## Current status (handoff, 7 Dec 2026)
+
+- **All build issues are done.** Open: #16 (user testing), #18 (fixes from testing), #19 (README:
+  only a token-check screenshot slot is left), #20 (demo video and submission). Closed as not
+  planned: #21 (stretch features).
+- **The submission kit is in `docs/submission.md`:** the steps, the demo script, the texts to paste and
+  an X post draft. Follow it.
+- **Swaps are LIVE right now (real money).** This was set at deploy time with
+  `CLOUDFLARE_API_TOKEN=proxy-injected npx wrangler deploy --var SWAP_MODE:live`.
+  `wrangler.jsonc` still says `practice`, so a normal `npm run deploy` switches back to practice. Do
+  that once the human says the demo swap is recorded, or before any other deploy unless they want live
+  kept. Live mode needs about ₦2,000 of SOL in Phantom (₦500 swap + 0.01 SOL fee reserve) with Testnet
+  Mode off.
+- **If the live swap fails:** nothing moves. Read the Worker logs through the observability API
+  (`swap_message_changed`, `swap_submitted`, `jupiter_call`). If Phantom edited Jupiter's transaction
+  (`swap_message_changed`), switch live swaps to Jupiter `/build` and have Phantom sign and send,
+  verifying the landed transaction, as practice mode already does.
+- **When the human sends the video links:** replace the "Demo video: coming soon" line near the top of
+  `README.md`, and fill the "Demo video" link in `docs/submission.md`.
+- **Screenshots for the README** (`docs/img/wa-*.webp`). Edit them in the scratchpad with PIL before
+  committing:
+  - Blur the phone number in quoted replies, every wallet address (full and short) and Solscan links
+    (they show the wallet).
+  - Blur one-time link tokens and scam links.
+  - Paint over the header name "ZanePay"/"@_sabi_001", write "Sabi", and blur the logo.
+  - Add English callouts beside Yorùbá text.
+  - Strip metadata and save as WebP.
