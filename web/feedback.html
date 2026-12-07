@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sabi feedback</title>
+    <meta
+      name="description"
+      content="Tried Sabi? Tell us how it went. One minute, six short questions."
+    />
+    <meta name="theme-color" content="#0E1309" />
+    <link rel="icon" type="image/png" href="/assets/logo.v1.png" />
+    <link
+      rel="preload"
+      href="/assets/bricolage-latin.v1.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/assets/geist-latin.v1.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <style>
+      /* Same self-hosted fonts and brand colours as the landing page (licenses in /assets). */
+      @font-face {
+        font-family: "Bricolage Grotesque";
+        font-style: normal;
+        font-weight: 500 800;
+        font-stretch: 100%;
+        font-display: swap;
+        src: url("/assets/bricolage-latin-ext.v1.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+          U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "Bricolage Grotesque";
+        font-style: normal;
+        font-weight: 500 800;
+        font-stretch: 100%;
+        font-display: swap;
+        src: url("/assets/bricolage-latin.v1.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/assets/geist-vietnamese.v1.woff2") format("woff2");
+        unicode-range:
+          U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301,
+          U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+      }
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/assets/geist-latin-ext.v1.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+          U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/assets/geist-latin.v1.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        font-style: normal;
+        font-weight: 400 600;
+        font-display: swap;
+        src: url("/assets/geist-mono-latin-ext.v1.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+          U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        font-style: normal;
+        font-weight: 400 600;
+        font-display: swap;
+        src: url("/assets/geist-mono-latin.v1.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      :root {
+        --lime: #adf802;
+        --ink: #0e1309;
+        --paper: #f5f7f0;
+        --moss: #3f6000;
+        --line: #dfe5d6;
+        --muted: #56604e;
+        --card: #ffffff;
+      }
+      html,
+      body {
+        overflow-x: clip;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: "Geist", system-ui, sans-serif;
+        font-size: 17px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--moss);
+      }
+      a:hover {
+        color: var(--ink);
+      }
+      :focus-visible {
+        outline: 2px solid var(--lime);
+        outline-offset: 2px;
+      }
+      .top {
+        background: var(--ink);
+        border-bottom: 1px solid #1e2717;
+      }
+      .top-in {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 20px 32px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: #f4f7ee;
+      }
+      .brand:hover {
+        color: #f4f7ee;
+      }
+      .brand img {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        display: block;
+      }
+      .brand span {
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 700;
+        font-size: 24px;
+        letter-spacing: -0.02em;
+      }
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 10px;
+        background: var(--lime);
+        color: var(--ink);
+        font-weight: 600;
+        font-size: 15px;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .cta:hover {
+        background: #c4ff3a;
+        color: var(--ink);
+      }
+      main {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 56px 32px 72px;
+      }
+      h1 {
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 800;
+        font-size: 48px;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        margin: 0 0 12px;
+      }
+      h2 {
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 700;
+        font-size: 24px;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+        margin: 40px 0 10px;
+      }
+      ul {
+        padding-left: 22px;
+        margin: 0;
+      }
+      li {
+        margin: 6px 0;
+      }
+      li::marker {
+        color: var(--moss);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .box {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--lime);
+        border-radius: 12px;
+        padding: 6px 22px;
+      }
+      code {
+        font-family: "Geist Mono", ui-monospace, monospace;
+        font-weight: 600;
+        font-size: 0.92em;
+        background: #eefccb;
+        color: var(--ink);
+        border-radius: 6px;
+        padding: 1px 6px;
+        white-space: nowrap;
+      }
+      footer {
+        background: var(--ink);
+        color: #8f9a87;
+        font-size: 14px;
+      }
+      .foot-in {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 32px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px 32px;
+      }
+      footer a {
+        color: #c9d2c0;
+      }
+      footer a:hover {
+        color: #f4f7ee;
+      }
+      footer .credit a {
+        color: var(--lime);
+      }
+      @media (max-width: 600px) {
+        .top-in {
+          padding: 14px 20px;
+        }
+        .brand img {
+          width: 32px;
+          height: 32px;
+        }
+        .brand span {
+          font-size: 22px;
+        }
+        main {
+          padding: 36px 20px 56px;
+        }
+        h1 {
+          font-size: 38px;
+        }
+        h2 {
+          font-size: 22px;
+        }
+        .foot-in {
+          padding: 28px 20px;
+          flex-direction: column;
+        }
+      }
+      /* Short pages (the thank-you): keep the footer at the bottom of the screen. */
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      main {
+        flex: 1 0 auto;
+        width: 100%;
+        max-width: 744px;
+        box-sizing: border-box;
+      }
+      /* Feedback form */
+      .head-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .langs {
+        flex: none;
+        display: flex;
+        gap: 2px;
+        padding: 3px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .langs button {
+        min-height: 36px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .langs button:hover {
+        color: var(--ink);
+      }
+      .langs button[aria-pressed="true"] {
+        background: var(--lime);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .intro {
+        margin: 0 0 8px;
+        color: var(--muted);
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+        margin-top: 28px;
+      }
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+      }
+      legend,
+      .q {
+        display: block;
+        padding: 0;
+        margin: 0 0 12px;
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 700;
+        font-size: 20px;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+      }
+      .q-num {
+        color: var(--moss);
+        margin-right: 6px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .faces {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .pick {
+        position: relative;
+        display: flex;
+        cursor: pointer;
+      }
+      .pick input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        pointer-events: none;
+      }
+      .pick span {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        transition:
+          border-color 0.15s,
+          background 0.15s,
+          box-shadow 0.15s;
+      }
+      .pick:hover span {
+        border-color: #7fc400;
+      }
+      .pick input:checked + span {
+        border-color: #7fc400;
+        background: #f5fde3;
+        box-shadow: inset 0 0 0 1px #7fc400;
+      }
+      .pick input:focus-visible + span {
+        outline: 2px solid var(--lime);
+        outline-offset: 2px;
+      }
+      .face span {
+        flex-direction: column;
+        gap: 4px;
+        min-height: 84px;
+        padding: 8px 4px;
+        text-align: center;
+      }
+      .face b {
+        font-size: 28px;
+        line-height: 1;
+        font-weight: 400;
+      }
+      .face small {
+        font-size: 12px;
+        line-height: 1.25;
+        color: var(--muted);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chip span {
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 10px;
+        font-size: 15px;
+      }
+      .chip span::before {
+        content: "";
+        width: 16px;
+        height: 16px;
+        box-sizing: border-box;
+        border: 1.5px solid #9aa58f;
+        border-radius: 5px;
+        flex: none;
+      }
+      .chip input:checked + span::before {
+        border-color: var(--moss);
+        background: var(--moss)
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+          center / 14px no-repeat;
+      }
+      .yesno {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .yesno span {
+        min-height: 48px;
+        padding: 0 12px;
+        font-size: 15px;
+      }
+      textarea,
+      input[type="text"] {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+        color: var(--ink);
+        font: inherit;
+        font-size: 16px;
+        padding: 12px 14px;
+      }
+      textarea {
+        min-height: 96px;
+        resize: vertical;
+      }
+      textarea:focus,
+      input[type="text"]:focus {
+        outline: none;
+        border-color: #7fc400;
+        box-shadow: 0 0 0 3px rgba(173, 248, 2, 0.35);
+      }
+      textarea::placeholder,
+      input::placeholder {
+        color: #8a9480;
+      }
+      .check {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-top: 12px;
+        font-size: 15px;
+        cursor: pointer;
+      }
+      .check input {
+        width: 18px;
+        height: 18px;
+        margin: 3px 0 0;
+        accent-color: var(--moss);
+        flex: none;
+      }
+      .safe-note {
+        display: flex;
+        gap: 8px;
+        margin: 0;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .safe-note svg {
+        flex: none;
+        margin-top: 3px;
+      }
+      .send {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .btn {
+        min-height: 52px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--lime);
+        color: var(--ink);
+        font: inherit;
+        font-size: 17px;
+        font-weight: 600;
+        cursor: pointer;
+        text-align: center;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 20px;
+      }
+      .btn:hover {
+        background: #c4ff3a;
+        color: var(--ink);
+      }
+      .btn:disabled {
+        cursor: default;
+        opacity: 0.7;
+      }
+      .status {
+        margin: 0;
+        min-height: 1.6em;
+        font-size: 15px;
+        color: #b42318;
+      }
+      .thanks {
+        margin-top: 28px;
+        padding: 28px 24px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--lime);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      .thanks h2 {
+        margin: 0;
+      }
+      .thanks p {
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 600px) {
+        .head-row {
+          flex-direction: column-reverse;
+          gap: 20px;
+        }
+        .faces {
+          gap: 6px;
+        }
+        .face span {
+          min-height: 78px;
+        }
+        .face small {
+          font-size: 11px;
+        }
+      }
+      @media (max-width: 360px) {
+        .face small {
+          display: none;
+        }
+        .face span {
+          min-height: 56px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-in">
+        <a class="brand" href="/">
+          <img src="/assets/logo.v1.png" alt="" width="256" height="256" />
+          <span>Sabi</span>
+        </a>
+        <a class="cta" href="/try">Try in browser</a>
+      </div>
+    </header>
+    <main>
+      <div class="head-row">
+        <div>
+          <h1 data-t="title">How Sabi take be?</h1>
+          <p class="intro" data-t="intro">
+            Thank you say you try Sabi! Answer these small questions. E no go pass 1 minute.
+          </p>
+        </div>
+        <div class="langs" role="group" aria-label="Language">
+          <button type="button" data-lang="pcm" aria-pressed="true">Pidgin</button>
+          <button type="button" data-lang="en" aria-pressed="false">English</button>
+        </div>
+      </div>
+
+      <form id="form" novalidate>
+        <fieldset id="q-rating">
+          <legend>
+            <span class="q-num">1</span><span data-t="q1">How easy Sabi be for you?</span>
+          </legend>
+          <div class="faces">
+            <label class="pick face"
+              ><input type="radio" name="rating" value="1" /><span
+                ><b aria-hidden="true">😣</b><small data-t="f1">Too hard</small></span
+              ></label
+            >
+            <label class="pick face"
+              ><input type="radio" name="rating" value="2" /><span
+                ><b aria-hidden="true">😕</b><small data-t="f2">Hard</small></span
+              ></label
+            >
+            <label class="pick face"
+              ><input type="radio" name="rating" value="3" /><span
+                ><b aria-hidden="true">😐</b><small data-t="f3">Okay</small></span
+              ></label
+            >
+            <label class="pick face"
+              ><input type="radio" name="rating" value="4" /><span
+                ><b aria-hidden="true">🙂</b><small data-t="f4">Easy</small></span
+              ></label
+            >
+            <label class="pick face"
+              ><input type="radio" name="rating" value="5" /><span
+                ><b aria-hidden="true">😍</b><small data-t="f5">Very easy</small></span
+              ></label
+            >
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend><span class="q-num">2</span><span data-t="q2">Wetin you try?</span></legend>
+          <div class="chips">
+            <label class="pick chip"
+              ><input type="checkbox" name="tried" value="price" /><span data-t="t_price"
+                >Coin price for naira</span
+              ></label
+            >
+            <label class="pick chip"
+              ><input type="checkbox" name="tried" value="token" /><span data-t="t_token"
+                >Check if token na scam</span
+              ></label
+            >
+            <label class="pick chip"
+              ><input type="checkbox" name="tried" value="wallet" /><span data-t="t_wallet"
+                >Wetin dey my wallet</span
+              ></label
+            >
+            <label class="pick chip"
+              ><input type="checkbox" name="tried" value="swap" /><span data-t="t_swap"
+                >Swap</span
+              ></label
+            >
+            <label class="pick chip"
+              ><input type="checkbox" name="tried" value="voice" /><span data-t="t_voice"
+                >Voice note</span
+              ></label
+            >
+            <label class="pick chip"
+              ><input type="checkbox" name="tried" value="alert" /><span data-t="t_alert"
+                >Price alert</span
+              ></label
+            >
+            <label class="pick chip"
+              ><input type="checkbox" name="tried" value="web" /><span data-t="t_web"
+                >Chat for browser</span
+              ></label
+            >
+          </div>
+        </fieldset>
+
+        <div>
+          <label class="q" for="problems"
+            ><span class="q-num">3</span
+            ><span data-t="q3">Anything confuse you or no work?</span></label
+          >
+          <textarea
+            id="problems"
+            maxlength="1000"
+            data-tp="p3"
+            placeholder="Tell us wetin happen…"
+          ></textarea>
+        </div>
+
+        <div>
+          <label class="q" for="wish"
+            ><span class="q-num">4</span
+            ><span data-t="q4">Wetin go make Sabi better for you?</span></label
+          >
+          <textarea
+            id="wish"
+            maxlength="1000"
+            data-tp="p4"
+            placeholder="Any idea at all…"
+          ></textarea>
+        </div>
+
+        <fieldset>
+          <legend><span class="q-num">5</span><span data-t="q5">You new for crypto?</span></legend>
+          <div class="yesno">
+            <label class="pick"
+              ><input type="radio" name="new" value="yes" /><span data-t="yes"
+                >Yes, I new</span
+              ></label
+            >
+            <label class="pick"
+              ><input type="radio" name="new" value="no" /><span data-t="no"
+                >No, I don dey use am</span
+              ></label
+            >
+          </div>
+        </fieldset>
+
+        <div>
+          <label class="q" for="name"
+            ><span class="q-num">6</span
+            ><span data-t="q6">Your name (you fit leave am empty)</span></label
+          >
+          <input
+            id="name"
+            type="text"
+            maxlength="80"
+            autocomplete="name"
+            data-tp="p6"
+            placeholder="e.g. Tunde"
+          />
+          <label class="check"
+            ><input id="quote" type="checkbox" /><span data-t="quote"
+              >Sabi fit use wetin I talk for the demo, with my name.</span
+            ></label
+          >
+        </div>
+
+        <p class="safe-note">
+          <svg
+            aria-hidden="true"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+          <span data-t="safe">No ever type your 12 secret words or private key here.</span>
+        </p>
+
+        <div class="send">
+          <button id="send" class="btn" type="submit" data-t="send">Send feedback</button>
+          <p id="status" class="status" role="alert"></p>
+        </div>
+      </form>
+
+      <section id="thanks" class="thanks" hidden tabindex="-1">
+        <h2 data-t="thanksTitle">Thank you! 🙏</h2>
+        <p data-t="thanksBody">We don collect am. E go help make Sabi better for everybody.</p>
+        <a class="btn" href="/try" data-t="back">Back to Sabi</a>
+      </section>
+    </main>
+    <footer>
+      <div class="foot-in">
+        <span class="credit"
+          >Prices and token data by
+          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a> ·
+          Built on Solana</span
+        >
+        <span
+          ><a href="/">Home</a> · <a href="/try">Try in browser</a> ·
+          <a href="/privacy">Privacy</a> · Information, not investment advice.</span
+        >
+      </div>
+    </footer>
+    <script>
+      (function () {
+        "use strict";
+        var TEXT = {
+          pcm: {
+            title: "How Sabi take be?",
+            intro:
+              "Thank you say you try Sabi! Answer these small questions. E no go pass 1 minute.",
+            q1: "How easy Sabi be for you?",
+            f1: "Too hard",
+            f2: "Hard",
+            f3: "Okay",
+            f4: "Easy",
+            f5: "Very easy",
+            q2: "Wetin you try?",
+            t_price: "Coin price for naira",
+            t_token: "Check if token na scam",
+            t_wallet: "Wetin dey my wallet",
+            t_swap: "Swap",
+            t_voice: "Voice note",
+            t_alert: "Price alert",
+            t_web: "Chat for browser",
+            q3: "Anything confuse you or no work?",
+            p3: "Tell us wetin happen…",
+            q4: "Wetin go make Sabi better for you?",
+            p4: "Any idea at all…",
+            q5: "You new for crypto?",
+            yes: "Yes, I new",
+            no: "No, I don dey use am",
+            q6: "Your name (you fit leave am empty)",
+            p6: "e.g. Tunde",
+            quote: "Sabi fit use wetin I talk for the demo, with my name.",
+            safe: "No ever type your 12 secret words or private key here.",
+            send: "Send feedback",
+            sending: "E dey send…",
+            needRating: "Abeg pick how easy Sabi be (question 1).",
+            slow: "You don send plenty already. Abeg try again later.",
+            fail: "E no send. Check your internet and try again.",
+            thanksTitle: "Thank you! 🙏",
+            thanksBody: "We don collect am. E go help make Sabi better for everybody.",
+            back: "Back to Sabi",
+          },
+          en: {
+            title: "How was Sabi?",
+            intro: "Thanks for trying Sabi! Answer a few short questions. It takes about a minute.",
+            q1: "How easy was Sabi to use?",
+            f1: "Very hard",
+            f2: "Hard",
+            f3: "Okay",
+            f4: "Easy",
+            f5: "Very easy",
+            q2: "What did you try?",
+            t_price: "Coin price in naira",
+            t_token: "Scam check on a token",
+            t_wallet: "What's in my wallet",
+            t_swap: "Swap",
+            t_voice: "Voice note",
+            t_alert: "Price alert",
+            t_web: "Chat in the browser",
+            q3: "Was anything confusing or broken?",
+            p3: "Tell us what happened…",
+            q4: "What would make Sabi better for you?",
+            p4: "Any idea at all…",
+            q5: "Are you new to crypto?",
+            yes: "Yes, I'm new",
+            no: "No, I use it already",
+            q6: "Your name (optional)",
+            p6: "e.g. Tunde",
+            quote: "Sabi may quote what I wrote in the demo, with my name.",
+            safe: "Never type your 12 secret words or private key here.",
+            send: "Send feedback",
+            sending: "Sending…",
+            needRating: "Please pick how easy Sabi was (question 1).",
+            slow: "You've sent a lot already. Please try again later.",
+            fail: "It didn't send. Check your internet and try again.",
+            thanksTitle: "Thank you! 🙏",
+            thanksBody: "We got it. It helps make Sabi better for everyone.",
+            back: "Back to Sabi",
+          },
+        };
+
+        var lang = "pcm";
+        var form = document.getElementById("form");
+        var send = document.getElementById("send");
+        var status = document.getElementById("status");
+        var busy = false;
+
+        function load(key) {
+          try {
+            return localStorage.getItem(key);
+          } catch (e) {
+            return null;
+          }
+        }
+        function save(key, value) {
+          try {
+            localStorage.setItem(key, value);
+          } catch (e) {}
+        }
+        function t(key) {
+          return TEXT[lang][key];
+        }
+
+        // Same language choice as the chat page (Yorùbá readers get English here).
+        function setLang(next) {
+          lang = next === "en" || next === "yo" ? "en" : "pcm";
+          if (next === "pcm" || next === "en") save("sabi.lang", next);
+          document.documentElement.lang = lang;
+          document.title = t("title") + " · Sabi";
+          var els = document.querySelectorAll("[data-t]");
+          for (var i = 0; i < els.length; i++) els[i].textContent = t(els[i].dataset.t);
+          var ph = document.querySelectorAll("[data-tp]");
+          for (var j = 0; j < ph.length; j++) ph[j].placeholder = t(ph[j].dataset.tp);
+          var buttons = document.querySelectorAll(".langs button");
+          for (var k = 0; k < buttons.length; k++) {
+            buttons[k].setAttribute("aria-pressed", String(buttons[k].dataset.lang === lang));
+          }
+          if (status.dataset.key) status.textContent = t(status.dataset.key);
+        }
+
+        function say(key) {
+          status.dataset.key = key || "";
+          status.textContent = key ? t(key) : "";
+        }
+
+        form.addEventListener("submit", async function (e) {
+          e.preventDefault();
+          if (busy) return;
+          var picked = form.querySelector('input[name="rating"]:checked');
+          if (!picked) {
+            say("needRating");
+            document.getElementById("q-rating").scrollIntoView({ block: "center" });
+            form.querySelector('input[name="rating"]').focus({ preventScroll: true });
+            return;
+          }
+          var tried = [];
+          var boxes = form.querySelectorAll('input[name="tried"]:checked');
+          for (var i = 0; i < boxes.length; i++) tried.push(boxes[i].value);
+          var isNew = form.querySelector('input[name="new"]:checked');
+          var body = {
+            rating: Number(picked.value),
+            tried: tried,
+            problems: document.getElementById("problems").value,
+            wish: document.getElementById("wish").value,
+            newToCrypto: isNew ? isNew.value === "yes" : null,
+            name: document.getElementById("name").value,
+            quoteOk: document.getElementById("quote").checked,
+            lang: lang,
+          };
+          busy = true;
+          send.disabled = true;
+          send.textContent = t("sending");
+          say("");
+          try {
+            var res = await fetch("/api/feedback", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+            });
+            if (res.ok) {
+              form.hidden = true;
+              var thanks = document.getElementById("thanks");
+              thanks.hidden = false;
+              window.scrollTo(0, 0);
+              thanks.focus({ preventScroll: true });
+              return;
+            }
+            say(res.status === 429 ? "slow" : "fail");
+          } catch (err) {
+            say("fail");
+          }
+          busy = false;
+          send.disabled = false;
+          send.textContent = t("send");
+        });
+
+        var langButtons = document.querySelectorAll(".langs button");
+        for (var i = 0; i < langButtons.length; i++) {
+          langButtons[i].addEventListener("click", function (e) {
+            setLang(e.currentTarget.dataset.lang);
+          });
+        }
+        form.addEventListener("change", function (e) {
+          if (e.target.name === "rating" && status.dataset.key === "needRating") say("");
+        });
+        setLang(load("sabi.lang") || "pcm");
+      })();
+    </script>
+  </body>
+</html>

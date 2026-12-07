@@ -15,7 +15,8 @@ import { jupiterFromEnv } from "../clients/jupiter";
 import { SECRET_WARNING } from "../queue/consumer";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
-import { collectStats } from "../lib/stats";
+import { collectPeriod, collectStats, parseSince } from "../lib/stats";
+import { listFeedback } from "./feedback";
 import type { SavedAlert } from "../alerts/store";
 import {
   ALERT_TEMPLATE_LANGUAGE,
@@ -120,7 +121,24 @@ function templateError(err: unknown) {
 }
 
 /** GET /admin/stats — usage numbers (counts only) for the demo and README: `npm run stats`. */
-admin.get("/stats", async (c) => c.json(await collectStats(c.env.DB)));
+// ?since=YYYY-MM-DD adds a "period" block with the numbers from that day on (testing round).
+admin.get("/stats", async (c) => {
+  const q = c.req.query("since");
+  const since = parseSince(q);
+  if (q !== undefined && since === null) return c.json({ error: "bad_since" }, 400);
+  const stats = await collectStats(c.env.DB);
+  return c.json(
+    since === null ? stats : { ...stats, period: await collectPeriod(c.env.DB, since) },
+  );
+});
+
+/** GET /admin/feedback?since=YYYY-MM-DD — tester feedback, newest first: `npm run report`. */
+admin.get("/feedback", async (c) => {
+  const q = c.req.query("since");
+  const since = parseSince(q);
+  if (q !== undefined && since === null) return c.json({ error: "bad_since" }, 400);
+  return c.json({ feedback: await listFeedback(c.env.DB, since ?? 0) });
+});
 
 admin.get("/smoke/helius", async (c) => {
   const wallet = c.req.query("wallet")?.trim() || SMOKE.wallet;

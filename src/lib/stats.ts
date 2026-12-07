@@ -151,3 +151,96 @@ function nest(rows: Row[], outer: string, inner: string): Record<string, Record<
   }
   return out;
 }
+
+/** Numbers for one period, e.g. the testing round: `GET /admin/stats?since=2026-12-10`. */
+export interface PeriodStats {
+  since: string;
+  users: { new: number; newWhatsapp: number; newWeb: number; active: number };
+  messages: { in: number; out: number; voice: number; voiceShare: number };
+  tools: Record<string, number>;
+  wallets: number;
+  swaps: Record<string, Record<string, number>>;
+  alerts: { created: number; fired: number };
+  feedback: { count: number; avgRating: number; newToCrypto: number; quotesAllowed: number };
+}
+
+export async function collectPeriod(db: D1Database, since: number): Promise<PeriodStats> {
+  const [users, messages, tools, wallets, swaps, alerts, feedback] = await db.batch<Row>([
+    db
+      .prepare(
+        `SELECT SUM(created_at >= ?1) AS new, SUM(created_at >= ?1 AND wa_id IS NOT NULL) AS wa,
+                SUM(created_at >= ?1 AND wa_id IS NULL) AS web, SUM(last_seen_at >= ?1) AS active
+         FROM users`,
+      )
+      .bind(since),
+    db
+      .prepare(
+        `SELECT direction, COUNT(*) AS total, SUM(kind = 'audio') AS voice
+         FROM messages WHERE created_at >= ? GROUP BY direction`,
+      )
+      .bind(since),
+    db
+      .prepare(
+        `SELECT t.value AS tool, COUNT(*) AS n
+         FROM events e, json_each(json_extract(e.props_json, '$.tools')) t
+         WHERE e.created_at >= ?1
+           AND (e.name = 'reply_sent'
+                OR (e.name = 'brain_turn' AND json_extract(e.props_json, '$.channel') = 'web'))
+         GROUP BY t.value`,
+      )
+      .bind(since),
+    db.prepare("SELECT COUNT(*) AS n FROM wallets WHERE created_at >= ?").bind(since),
+    db
+      .prepare(
+        `SELECT COALESCE(json_extract(payload_json, '$.mode'), 'unknown') AS mode, status,
+                COUNT(*) AS n
+         FROM actions WHERE kind = 'swap' AND created_at >= ? GROUP BY 1, 2`,
+      )
+      .bind(since),
+    db
+      .prepare(
+        `SELECT SUM(created_at >= ?1) AS created, SUM(last_triggered_at >= ?1) AS fired FROM alerts`,
+      )
+      .bind(since),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS count, AVG(rating) AS avg, SUM(new_to_crypto = 1) AS newbies,
+                SUM(quote_ok = 1) AS quotes
+         FROM feedback WHERE created_at >= ?`,
+      )
+      .bind(since),
+  ]);
+  const u = users!.results[0] ?? {};
+  const byDir = new Map(messages!.results.map((r) => [r.direction, r]));
+  const msgIn = byDir.get("in") ?? {};
+  const msgOut = byDir.get("out") ?? {};
+  const al = alerts!.results[0] ?? {};
+  const fb = feedback!.results[0] ?? {};
+  return {
+    since: new Date(since).toISOString(),
+    users: { new: n(u.new), newWhatsapp: n(u.wa), newWeb: n(u.web), active: n(u.active) },
+    messages: {
+      in: n(msgIn.total),
+      out: n(msgOut.total),
+      voice: n(msgIn.voice),
+      voiceShare: n(msgIn.total) ? Math.round((n(msgIn.voice) / n(msgIn.total)) * 1000) / 1000 : 0,
+    },
+    tools: Object.fromEntries(tools!.results.map((r) => [String(r.tool), n(r.n)])),
+    wallets: n(wallets!.results[0]?.n),
+    swaps: nest(swaps!.results, "mode", "status"),
+    alerts: { created: n(al.created), fired: n(al.fired) },
+    feedback: {
+      count: n(fb.count),
+      avgRating: Math.round(n(fb.avg) * 10) / 10,
+      newToCrypto: n(fb.newbies),
+      quotesAllowed: n(fb.quotes),
+    },
+  };
+}
+
+/** "2026-12-10" → start of that day (UTC) in ms; null when it isn't a real date. */
+export function parseSince(value: string | undefined): number | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return Number.isNaN(ms) ? null : ms;
+}
