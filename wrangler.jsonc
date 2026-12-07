@@ -13,7 +13,11 @@
   // Pages in web/ (landing page, later the approve page and web chat) are bundled into the Worker as text
   // and served by routes in src/. We don't use Cloudflare's separate static-asset upload: it can't run
   // from the cloud dev environment (its upload key gets replaced by the API token there).
-  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  // Images and fonts in web/assets/ are bundled as binary data and served by src/routes/assets.ts.
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html"], "fallthrough": true },
+    { "type": "Data", "globs": ["**/*.webp", "**/*.png", "**/*.woff2"], "fallthrough": true },
+  ],
 
   // D1 = Sabi's SQLite database. Tables are created by the files in migrations/.
   "d1_databases": [

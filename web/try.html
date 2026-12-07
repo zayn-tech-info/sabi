@@ -1,281 +1,959 @@
 <!doctype html>
-<html lang="pcm">
+<html lang="pcm" data-theme="dark">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Try Sabi</title>
     <meta
       name="description"
-      content="Chat with Sabi, the crypto assistant that speaks Pidgin, English and Yorùbá."
+      content="Try Sabi in your browser: coin prices in naira, scam checks and wallet value. No WhatsApp needed."
     />
+    <meta name="theme-color" content="#0B0F07" />
+    <link rel="icon" type="image/png" href="/assets/logo.v1.png" />
+    <link
+      rel="preload"
+      href="/assets/geist-latin.v1.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/assets/bricolage-latin.v1.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script>
+      // Theme before the first paint (no flash): the saved choice, else the phone's setting.
+      (function () {
+        var t = null;
+        try {
+          t = localStorage.getItem("sabi.theme");
+        } catch (e) {}
+        if (t !== "light" && t !== "dark") {
+          t =
+            window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
     <style>
-      :root {
-        --bg: #ffffff;
-        --text: #111111;
-        --muted: #5c5c5c;
-        --line: #e6e6e6;
-        --soft: #f6f6f4;
-        --accent: #008751; /* Nigerian green */
-        --you: #e7f5ee;
-        --danger: #b42318;
-        --radius: 8px;
+      @font-face {
+        font-family: "Bricolage Grotesque";
+        font-style: normal;
+        font-weight: 500 800;
+        font-stretch: 100%;
+        font-display: swap;
+        src: url("/assets/bricolage-latin-ext.v1.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+          U+2C60-2C7F, U+A720-A7FF;
       }
-      * {
-        box-sizing: border-box;
+      @font-face {
+        font-family: "Bricolage Grotesque";
+        font-style: normal;
+        font-weight: 500 800;
+        font-stretch: 100%;
+        font-display: swap;
+        src: url("/assets/bricolage-latin.v1.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
       }
-      html,
-      body {
-        height: 100%;
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/assets/geist-vietnamese.v1.woff2") format("woff2");
+        unicode-range:
+          U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301,
+          U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+      }
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/assets/geist-latin-ext.v1.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+          U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/assets/geist-latin.v1.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        font-style: normal;
+        font-weight: 400 600;
+        font-display: swap;
+        src: url("/assets/geist-mono-latin-ext.v1.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+          U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        font-style: normal;
+        font-weight: 400 600;
+        font-display: swap;
+        src: url("/assets/geist-mono-latin.v1.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      /* Sabi chat, from the design boards "Try in browser" (dark and light, desktop and mobile). */
+      :root,
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #0b0f07;
+        --bg-glow: rgba(173, 248, 2, 0.1);
+        --text: #f4f7ee;
+        --header-bg: rgba(11, 15, 7, 0.82);
+        --line: #1b2314;
+        --panel: #121810;
+        --panel-line: #222c1b;
+        --muted: #a3ae9a;
+        --chip-bg: #10160c;
+        --chip-tag: #adf802;
+        --chip-text: #dce4d3;
+        --chip-hover-line: #adf802;
+        --chip-hover-bg: #151c10;
+        --you-bg: #1a2214;
+        --you-line: #27321f;
+        --sabi-text: #e6ecdf;
+        --accent-text: #adf802;
+        --accent-hover: #c4ff3a;
+        --meta: #76816d;
+        --fade-0: rgba(11, 15, 7, 0);
+        --fade-1: rgba(11, 15, 7, 0.92);
+        --composer-bg: #0f140b;
+        --safe: #8f9a87;
+        --foot: #6b7663;
+        --foot-link: #a3ae9a;
+        --send-glow: 0 0 18px rgba(173, 248, 2, 0.35);
+        --glow-dim: rgba(173, 248, 2, 0.14);
+        --glow-b: #d4fc7a;
+        --glow-blur: 0.28;
+        --glow-focus: 0.6;
+        --think-bg: transparent;
+        --think-shadow: none;
+        --avatar-glow: 0 0 16px rgba(173, 248, 2, 0.25);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+        --bg: #f7f9f3;
+        --bg-glow: rgba(173, 248, 2, 0.28);
+        --text: #0e1309;
+        --header-bg: rgba(247, 249, 243, 0.85);
+        --line: #e3e8db;
+        --panel: #ffffff;
+        --panel-line: #e3e8db;
+        --muted: #56604e;
+        --chip-bg: #ffffff;
+        --chip-tag: #3f6000;
+        --chip-text: #2e3528;
+        --chip-hover-line: #7fc400;
+        --chip-hover-bg: #f5fde3;
+        --you-bg: #eefccb;
+        --you-line: #d4f08a;
+        --sabi-text: #1e2618;
+        --accent-text: #3f6000;
+        --accent-hover: #0e1309;
+        --meta: #6b7663;
+        --fade-0: rgba(247, 249, 243, 0);
+        --fade-1: rgba(247, 249, 243, 0.94);
+        --composer-bg: #ffffff;
+        --safe: #56604e;
+        --foot: #6b7663;
+        --foot-link: #56604e;
+        --send-glow: 0 0 22px rgba(127, 196, 0, 0.55);
+        --glow-dim: rgba(94, 138, 0, 0.16);
+        --glow-b: #7fc400;
+        --glow-blur: 0.5;
+        --glow-focus: 0.85;
+        --think-bg: #0e1309;
+        --think-shadow: 0 4px 14px rgba(14, 19, 9, 0.18);
+      }
+      html {
+        background: var(--bg);
+        -webkit-text-size-adjust: 100%;
       }
       body {
         margin: 0;
         background: var(--bg);
-        color: var(--text);
-        font-family:
-          system-ui,
-          -apple-system,
-          "Segoe UI",
-          Roboto,
-          sans-serif;
-        line-height: 1.5;
-        -webkit-text-size-adjust: 100%;
       }
-      main {
-        max-width: 640px;
-        min-height: 100%;
-        margin: 0 auto;
-        padding: 16px 16px 0;
+      a {
+        color: var(--accent-text);
+      }
+      a:hover {
+        color: var(--accent-hover);
+      }
+      button {
+        -webkit-tap-highlight-color: transparent;
+      }
+      :focus-visible {
+        outline: 2px solid #adf802;
+        outline-offset: 2px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      .page {
+        min-height: 100vh;
+        min-height: 100dvh;
+        width: 100%;
         display: flex;
         flex-direction: column;
+        background: var(--bg);
+        background-image: radial-gradient(
+          60% 40% at 50% 100%,
+          var(--bg-glow),
+          rgba(173, 248, 2, 0) 70%
+        );
+        background-attachment: fixed;
+        color: var(--text);
+        font-family: "Geist", system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: clip;
       }
-      header {
+
+      /* Top bar */
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--header-bg);
+        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--line);
+      }
+      .top-in {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: var(--text);
+      }
+      .brand:hover {
+        color: var(--text);
+      }
+      .brand img {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: block;
+      }
+      .brand span {
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 700;
+        font-size: 21px;
+        letter-spacing: -0.02em;
+      }
+      .tools {
         display: flex;
         align-items: center;
         gap: 8px;
-        margin-bottom: 12px;
-      }
-      .logo {
-        width: 32px;
-        height: 32px;
-        border-radius: var(--radius);
-        background: var(--accent);
-        color: #fff;
-        display: grid;
-        place-items: center;
-        font-weight: 700;
-        flex: none;
-      }
-      .brand {
-        font-weight: 700;
-        font-size: 18px;
-        flex: 1;
       }
       .langs {
         display: flex;
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        overflow: hidden;
+        gap: 2px;
+        padding: 3px;
+        background: var(--panel);
+        border: 1px solid var(--panel-line);
+        border-radius: 10px;
       }
       .langs button {
+        min-height: 36px;
+        padding: 0 12px;
         border: 0;
-        background: var(--bg);
-        color: var(--text);
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
         font: inherit;
         font-size: 14px;
-        padding: 6px 10px;
+        font-weight: 500;
         cursor: pointer;
-        min-height: 36px;
       }
-      .langs button + button {
-        border-left: 1px solid var(--line);
+      .langs button:hover {
+        color: var(--text);
       }
-      .langs button[aria-pressed="true"] {
-        background: var(--accent);
-        color: #fff;
+      .langs button[aria-pressed="true"],
+      .langs button[aria-pressed="true"]:hover {
+        background: #adf802;
+        color: #0e1309;
+        font-weight: 600;
       }
-      h1 {
-        font-size: 24px;
-        line-height: 1.2;
-        margin: 4px 0 6px;
-      }
-      p {
-        margin: 0 0 12px;
-      }
-      .muted {
-        color: var(--muted);
-      }
-      #log {
-        list-style: none;
-        margin: 8px 0 0;
+      .theme-btn {
+        width: 40px;
+        height: 40px;
+        /* The design's theme switch is a link (content-box), so the border adds 2px. */
+        box-sizing: content-box;
+        border: 1px solid var(--panel-line);
+        background: var(--panel);
+        color: var(--text);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         padding: 0;
+        cursor: pointer;
+      }
+      .theme-btn:hover {
+        border-color: #adf802;
+      }
+      .theme-btn .moon,
+      :root[data-theme="light"] .theme-btn .sun {
+        display: none;
+      }
+      :root[data-theme="light"] .theme-btn .moon {
+        display: block;
+      }
+
+      /* Conversation */
+      main {
+        flex: 1;
+        width: 100%;
+        max-width: 760px;
+        margin: 0 auto;
+        box-sizing: border-box;
+        padding: 0 20px;
+        display: flex;
+        flex-direction: column;
+      }
+      .empty {
         flex: 1;
         display: flex;
         flex-direction: column;
+        justify-content: center;
+        gap: 22px;
+        padding: 48px 0 28px;
+      }
+      .empty[hidden],
+      #log[hidden] {
+        display: none;
+      }
+      .hello {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
         gap: 10px;
       }
-      .msg {
-        max-width: 88%;
-        padding: 8px 12px;
-        border-radius: var(--radius);
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
+      .hello-logo {
+        position: relative;
+        width: 44px;
+        height: 44px;
+        margin-bottom: 6px;
       }
-      .msg.sabi {
-        align-self: flex-start;
-        background: var(--soft);
-        border: 1px solid var(--line);
+      .hello-logo::before {
+        content: "";
+        position: absolute;
+        inset: -10px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(173, 248, 2, 0.22), rgba(173, 248, 2, 0) 70%);
       }
-      .msg.you {
-        align-self: flex-end;
-        background: var(--you);
+      .hello-logo img {
+        position: relative;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        display: block;
       }
-      .msg.thinking {
+      .hello h1 {
+        margin: 0;
+        font-weight: 600;
+        font-size: 22px;
+        line-height: 1.3;
+        letter-spacing: -0.01em;
+      }
+      .hello p {
+        margin: 0;
+        max-width: 460px;
+        font-size: 15px;
+        line-height: 1.55;
         color: var(--muted);
-        font-style: italic;
-      }
-      .msg a {
-        color: var(--accent);
       }
       .chips {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
-        margin: 12px 0;
+        gap: 10px;
       }
-      .chips button {
-        border: 1px solid var(--line);
-        background: var(--bg);
+      .chip {
+        flex: 1 1 200px;
+        min-width: 0;
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 12px 14px;
+        background: var(--chip-bg);
+        border: 1px solid var(--panel-line);
+        border-radius: 12px;
         color: var(--text);
-        border-radius: 999px;
-        padding: 6px 12px;
         font: inherit;
-        font-size: 14px;
         cursor: pointer;
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        transition:
+          border-color 0.2s,
+          background 0.2s;
       }
+      .chip:hover {
+        border-color: var(--chip-hover-line);
+        background: var(--chip-hover-bg);
+      }
+      .chip-tag {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--chip-tag);
+      }
+      .chip-text {
+        font-size: 14px;
+        line-height: 1.45;
+        color: var(--chip-text);
+        overflow-wrap: anywhere;
+      }
+
+      #log {
+        list-style: none;
+        margin: 0;
+        padding: 32px 0 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+      .msg {
+        display: flex;
+        flex-direction: column;
+        animation: sabi-in 0.35s ease both;
+      }
+      .you-bubble {
+        align-self: flex-end;
+        max-width: 82%;
+        padding: 11px 15px;
+        background: var(--you-bg);
+        border: 1px solid var(--you-line);
+        border-radius: 12px;
+        color: var(--text);
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      .sabi-row {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+      }
+      .sabi-row > img {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: block;
+        box-shadow: var(--avatar-glow, none);
+      }
+      .sabi-body {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-top: 4px;
+        color: var(--sabi-text);
+      }
+      .sabi-text {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .sabi-text b {
+        font-weight: 600;
+        color: var(--text);
+      }
+      .sabi-text .money {
+        font-family: "Geist Mono", ui-monospace, monospace;
+        font-weight: 600;
+        color: var(--accent-text);
+      }
+      .sabi-meta a {
+        color: inherit;
+      }
+      .sabi-meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--meta);
+      }
+      .thinking-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      /* Thinking: ring, halo and star (from the design). */
+      @property --sabi-angle {
+        syntax: "<angle>";
+        initial-value: 0deg;
+        inherits: false;
+      }
+      @keyframes sabi-angle {
+        to {
+          --sabi-angle: 360deg;
+        }
+      }
+      @keyframes sabi-rot {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes sabi-rot-rev {
+        to {
+          transform: rotate(-360deg);
+        }
+      }
+      @keyframes sabi-pulse {
+        0%,
+        100% {
+          transform: scale(0.82);
+          opacity: 0.85;
+        }
+        50% {
+          transform: scale(1.08);
+          opacity: 1;
+        }
+      }
+      @keyframes sabi-halo {
+        0%,
+        100% {
+          opacity: 0.35;
+          transform: scale(0.9);
+        }
+        50% {
+          opacity: 0.8;
+          transform: scale(1.25);
+        }
+      }
+      @keyframes sabi-in {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .think {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        flex: none;
+        border-radius: 50%;
+        background: var(--think-bg);
+        box-shadow: var(--think-shadow);
+      }
+      .think-halo {
+        position: absolute;
+        inset: -6px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(173, 248, 2, 0.45), rgba(173, 248, 2, 0) 70%);
+        animation: sabi-halo 1.8s ease-in-out infinite;
+      }
+      .think-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: conic-gradient(
+          from 0deg,
+          rgba(173, 248, 2, 0) 0deg,
+          rgba(173, 248, 2, 0) 70deg,
+          #adf802 290deg,
+          #f4ffd6 360deg
+        );
+        -webkit-mask: radial-gradient(
+          farthest-side,
+          transparent calc(100% - 3px),
+          #000 calc(100% - 2.5px)
+        );
+        mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+        animation: sabi-rot 0.9s linear infinite;
+        filter: drop-shadow(0 0 5px rgba(173, 248, 2, 0.8));
+      }
+      .think-core {
+        position: absolute;
+        inset: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: sabi-pulse 1.6s ease-in-out infinite;
+      }
+      .think-star {
+        width: 100%;
+        height: 100%;
+        display: block;
+        animation: sabi-rot-rev 2.8s linear infinite;
+        filter: drop-shadow(0 0 4px rgba(173, 248, 2, 0.9));
+      }
+
+      /* Composer */
       .composer {
         position: sticky;
         bottom: 0;
-        background: var(--bg);
-        padding: 8px 0 12px;
-        border-top: 1px solid var(--line);
+        z-index: 4;
+        background: linear-gradient(180deg, var(--fade-0) 0%, var(--fade-1) 28%);
       }
-      form {
+      .composer-in {
+        max-width: 760px;
+        margin: 0 auto;
+        box-sizing: border-box;
+        padding: 20px 20px 18px;
+        padding-bottom: max(18px, env(safe-area-inset-bottom));
         display: flex;
-        gap: 8px;
+        flex-direction: column;
+        gap: 12px;
       }
-      textarea {
+      .glow-box {
+        position: relative;
+        margin: 0;
+        border-radius: 14px;
+        padding: 1.5px;
+        background: conic-gradient(
+          from var(--sabi-angle),
+          var(--glow-dim) 0deg,
+          #adf802 60deg,
+          var(--glow-dim) 130deg,
+          var(--glow-dim) 220deg,
+          var(--glow-b) 290deg,
+          var(--glow-dim) 360deg
+        );
+        animation: sabi-angle 7s linear infinite;
+      }
+      .glow-box::before {
+        content: "";
+        position: absolute;
+        inset: -10px;
+        border-radius: 24px;
+        background: inherit;
+        filter: blur(22px);
+        opacity: var(--glow-blur);
+        transition: opacity 0.35s ease;
+        pointer-events: none;
+      }
+      .glow-box:focus-within::before {
+        opacity: var(--glow-focus);
+      }
+      .glow-box:focus-within {
+        animation-duration: 3.5s;
+      }
+      .composer-row {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        padding: 10px 10px 10px 16px;
+        background: var(--composer-bg);
+        border-radius: 12.5px;
+      }
+      #text {
         flex: 1;
+        min-width: 0;
+        min-height: 44px;
+        max-height: 160px;
         resize: none;
-        font: inherit;
-        font-size: 16px; /* no zoom on iPhone */
-        padding: 10px 12px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        min-height: 46px;
-        max-height: 140px;
-      }
-      textarea:focus {
-        outline: 2px solid var(--accent);
-        outline-offset: -1px;
-      }
-      .send {
         border: 0;
-        border-radius: var(--radius);
-        background: var(--accent);
-        color: #fff;
+        outline: none;
+        background: transparent;
+        color: var(--text);
         font: inherit;
-        font-weight: 600;
-        padding: 0 18px;
-        min-height: 46px;
-        cursor: pointer;
+        font-size: 16px;
+        line-height: 1.5;
+        padding: 10px 0;
       }
-      .send:disabled {
-        opacity: 0.6;
+      #text::placeholder {
+        color: var(--meta);
+      }
+      .send-btn {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        border: 0;
+        border-radius: 10px;
+        background: #adf802;
+        color: #0e1309;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: var(--send-glow);
+        padding: 0;
+      }
+      .send-btn:hover {
+        background: #c4ff3a;
+      }
+      .send-btn:disabled {
         cursor: default;
       }
-      footer {
+      .safe {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin: 0;
         font-size: 13px;
-        color: var(--muted);
+        line-height: 1.45;
+        color: var(--safe);
+      }
+      .safe svg {
+        flex: none;
+        margin-top: 2px;
+      }
+      .foot {
         display: flex;
         flex-wrap: wrap;
-        gap: 4px 12px;
-        margin-top: 8px;
+        justify-content: center;
+        gap: 6px 18px;
+        font-size: 12px;
+        color: var(--foot);
       }
-      footer a {
-        color: inherit;
+      .foot a {
+        color: var(--foot-link);
       }
-      [hidden] {
-        display: none !important;
+
+      /* Phone (boards "mobile"). */
+      @media (max-width: 560px) {
+        .top-in {
+          padding: 10px 16px;
+          gap: 8px;
+          flex-wrap: nowrap;
+        }
+        .brand {
+          flex: none;
+          gap: 8px;
+        }
+        .brand img {
+          width: 28px;
+          height: 28px;
+        }
+        .brand span {
+          font-size: 19px;
+        }
+        .tools {
+          flex: none;
+          gap: 6px;
+        }
+        .langs {
+          gap: 1px;
+          padding: 2px;
+        }
+        .langs button {
+          min-height: 34px;
+          padding: 0 8px;
+          font-size: 13px;
+        }
+        .theme-btn {
+          width: 36px;
+          height: 36px;
+        }
       }
-      .safe {
-        font-size: 13px;
-        color: var(--muted);
-        margin: 6px 0 0;
+      @media (max-width: 340px) {
+        .brand span {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .glow-box {
+          animation: none;
+        }
+        .think-ring {
+          animation-duration: 2.4s;
+        }
+        .think-star {
+          animation-duration: 8s;
+        }
+        .think-halo,
+        .think-core,
+        .msg {
+          animation: none;
+        }
       }
     </style>
   </head>
   <body>
-    <main>
-      <header>
-        <div class="logo" aria-hidden="true">S</div>
-        <div class="brand">Sabi</div>
-        <div class="langs" role="group" aria-label="Language">
-          <button type="button" data-lang="pcm">Pidgin</button>
-          <button type="button" data-lang="en">English</button>
-          <button type="button" data-lang="yo">Yorùbá</button>
+    <div class="page">
+      <header class="top">
+        <div class="top-in">
+          <a class="brand" href="/">
+            <img src="/assets/logo.v1.png" alt="" width="256" height="256" />
+            <span>Sabi</span>
+          </a>
+          <div class="tools">
+            <div class="langs" role="group" aria-label="Language">
+              <button type="button" data-lang="pcm" aria-pressed="true">Pidgin</button>
+              <button type="button" data-lang="en" aria-pressed="false">English</button>
+              <button type="button" data-lang="yo" aria-pressed="false">Yorùbá</button>
+            </div>
+            <button type="button" id="theme" class="theme-btn" aria-label="Switch theme">
+              <svg
+                class="sun"
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="12" r="4"></circle>
+                <path
+                  d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+                ></path>
+              </svg>
+              <svg
+                class="moon"
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"></path>
+              </svg>
+            </button>
+          </div>
         </div>
       </header>
 
-      <h1 id="title"></h1>
-      <p id="intro" class="muted"></p>
+      <main>
+        <section id="empty" class="empty">
+          <div class="hello">
+            <div class="hello-logo">
+              <img src="/assets/logo.v1.png" alt="" width="256" height="256" />
+            </div>
+            <h1 id="title">How far! Wetin you wan check?</h1>
+            <p id="intro"></p>
+          </div>
+          <div id="chips" class="chips"></div>
+        </section>
 
-      <ul id="log" aria-live="polite"></ul>
-
-      <div id="chips" class="chips"></div>
+        <ul id="log" aria-live="polite" hidden></ul>
+      </main>
 
       <div class="composer">
-        <form id="form">
-          <textarea id="text" rows="1" maxlength="1000" autocomplete="off"></textarea>
-          <button id="send" class="send" type="submit"></button>
-        </form>
-        <p id="safe" class="safe"></p>
-        <footer>
-          <span
-            >Data by
-            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener"
-              >CoinGecko</a
-            ></span
-          >
-          <span>Built on Solana</span>
-          <a href="/">About Sabi</a>
-          <a href="/privacy">Privacy</a>
-        </footer>
+        <div class="composer-in">
+          <form id="form" class="glow-box">
+            <div class="composer-row">
+              <label for="text" class="sr-only" id="text-label">Type your question…</label>
+              <textarea id="text" rows="1" maxlength="1000" autocomplete="off"></textarea>
+              <button id="send" type="submit" class="send-btn" aria-label="Send">
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M12 19V5M5 12l7-7 7 7"></path>
+                </svg>
+              </button>
+            </div>
+          </form>
+          <p class="safe">
+            <svg
+              aria-hidden="true"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+            <span id="safe"></span>
+          </p>
+          <footer class="foot">
+            <span
+              >Data by
+              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener"
+                >CoinGecko</a
+              ></span
+            >
+            <span>Built on Solana</span>
+            <a href="/">About Sabi</a>
+            <a href="/privacy">Privacy</a>
+          </footer>
+        </div>
       </div>
-    </main>
-
+    </div>
     <script>
       (function () {
         "use strict";
         var api = "/api/chat";
         var BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
         var DEMO_WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+        var LOGO = "/assets/logo.v1.png";
+        var ATTRIBUTION = "Data by CoinGecko";
+        var TAGS = ["Price in naira", "Scam check", "Wallet"];
 
         var TEXT = {
           pcm: {
-            title: "Try Sabi",
+            title: "How far! Wetin you wan check?",
             intro:
               "Ask about coin price for naira, check if token na scam, or see wetin dey inside wallet. You no need WhatsApp.",
             placeholder: "Type your question…",
             send: "Send",
-            thinking: "Sabi dey think…",
-            safe: "🔒 Never type your 12 secret words or private key. Sabi no go ever ask for am.",
+            thinking: "Sabi dey think",
+            safe: "Never type your 12 secret words or private key. Sabi no go ever ask for am.",
             offline: "I no fit reach Sabi. Check your internet and try again.",
             oops: "Wahala small dey Sabi side 😅 Abeg try again in one minute.",
+            theme: "Change light or dark",
             chips: [
               "Wetin be SOL price?",
               "Check this token: " + BONK,
@@ -283,15 +961,16 @@
             ],
           },
           en: {
-            title: "Try Sabi",
+            title: "Hi! What do you want to check?",
             intro:
               "Ask for coin prices in naira, check if a token is a scam, or see what's in a wallet. No WhatsApp needed.",
             placeholder: "Type your question…",
             send: "Send",
-            thinking: "Sabi is thinking…",
-            safe: "🔒 Never type your 12 secret words or private key. Sabi will never ask for them.",
+            thinking: "Sabi is thinking",
+            safe: "Never type your 12 secret words or private key. Sabi will never ask for them.",
             offline: "Couldn't reach Sabi. Check your internet and try again.",
             oops: "Something went wrong on Sabi's side 😅 Please try again in a minute.",
+            theme: "Switch light or dark",
             chips: [
               "What's the price of SOL in naira?",
               "Is this token safe? " + BONK,
@@ -304,10 +983,11 @@
               "Béèrè iye owó coin ní naira, wò bóyá token jẹ́ jìbìtì, tàbí wo ohun tó wà nínú wallet. Kò nílò WhatsApp.",
             placeholder: "Kọ ìbéèrè rẹ…",
             send: "Fi ránṣẹ́",
-            thinking: "Sabi ń ronú…",
-            safe: "🔒 Má ṣe kọ ọ̀rọ̀ àṣírí 12 rẹ tàbí private key. Sabi kò ní béèrè fún wọn láé.",
+            thinking: "Sabi ń ronú",
+            safe: "Má ṣe kọ ọ̀rọ̀ àṣírí 12 rẹ tàbí private key. Sabi kò ní béèrè fún wọn láé.",
             offline: "A kò rí Sabi. Ṣàyẹ̀wò íńtánẹ́ẹ̀tì rẹ kí o sì gbìyànjú lẹ́ẹ̀kan si.",
             oops: "Ìṣòro díẹ̀ wà lọ́dọ̀ Sabi 😅 Ẹ jọ̀ọ́ ẹ gbìyànjú lẹ́ẹ̀kan sí i láìpẹ́.",
+            theme: "Yí ìmọ́lẹ̀ tàbí òkùnkùn padà",
             chips: [
               "Èló ni SOL lónìí?",
               "Ṣé token yìí dára? " + BONK,
@@ -319,9 +999,13 @@
         var lang = "pcm";
         var sessionId = null;
         var busy = false;
+        var root = document.documentElement;
+        var empty = document.getElementById("empty");
         var log = document.getElementById("log");
         var input = document.getElementById("text");
         var send = document.getElementById("send");
+        var themeBtn = document.getElementById("theme");
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
 
         // Browser storage can be missing (private mode): the chat still works, just not after a reload.
         function load(key) {
@@ -341,32 +1025,72 @@
           return TEXT[lang][key];
         }
 
+        // Long Solana addresses are shortened for display only (9WzD…AWWM); the full text is sent.
+        function short(s) {
+          return String(s).replace(/[1-9A-HJ-NP-Za-km-z]{32,44}/g, function (a) {
+            return a.slice(0, 4) + "…" + a.slice(-4);
+          });
+        }
+
+        // Light or dark: the phone's setting until the person picks one with the sun/moon button.
+        function applyTheme(theme) {
+          root.setAttribute("data-theme", theme);
+          if (themeMeta)
+            themeMeta.setAttribute("content", theme === "light" ? "#F7F9F3" : "#0B0F07");
+        }
+        themeBtn.addEventListener("click", function () {
+          var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+          applyTheme(next);
+          save("sabi.theme", next);
+        });
+        if (window.matchMedia) {
+          var media = window.matchMedia("(prefers-color-scheme: dark)");
+          var follow = function () {
+            var stored = load("sabi.theme");
+            if (stored !== "light" && stored !== "dark")
+              applyTheme(media.matches ? "dark" : "light");
+          };
+          if (media.addEventListener) media.addEventListener("change", follow);
+        }
+        applyTheme(root.getAttribute("data-theme") === "light" ? "light" : "dark");
+
         function setLang(next) {
           lang = TEXT[next] ? next : "pcm";
           save("sabi.lang", lang);
-          document.documentElement.lang = lang === "pcm" ? "pcm" : lang;
+          root.lang = lang;
           document.getElementById("title").textContent = t("title");
           document.getElementById("intro").textContent = t("intro");
           document.getElementById("safe").textContent = t("safe");
+          document.getElementById("text-label").textContent = t("placeholder");
           input.placeholder = t("placeholder");
-          input.setAttribute("aria-label", t("placeholder"));
-          send.textContent = t("send");
+          send.setAttribute("aria-label", t("send"));
+          themeBtn.setAttribute("aria-label", t("theme"));
+          themeBtn.title = t("theme");
           var buttons = document.querySelectorAll(".langs button");
           for (var i = 0; i < buttons.length; i++) {
             buttons[i].setAttribute("aria-pressed", String(buttons[i].dataset.lang === lang));
           }
           var chips = document.getElementById("chips");
           chips.textContent = "";
-          t("chips").forEach(function (q) {
+          t("chips").forEach(function (q, n) {
             var b = document.createElement("button");
             b.type = "button";
-            b.textContent = q;
-            b.title = q;
+            b.className = "chip";
+            var tag = document.createElement("span");
+            tag.className = "chip-tag";
+            tag.textContent = TAGS[n];
+            var label = document.createElement("span");
+            label.className = "chip-text";
+            label.textContent = short(q);
+            b.appendChild(tag);
+            b.appendChild(label);
             b.addEventListener("click", function () {
               ask(q);
             });
             chips.appendChild(b);
           });
+          var think = log.querySelector(".think-label");
+          if (think) think.textContent = t("thinking");
         }
 
         // WhatsApp-style text → DOM nodes, never HTML: links, *bold* and _italic_.
@@ -392,6 +1116,9 @@
               if (j % 2 === 1) {
                 var tag = document.createElement(bit[0] === "*" ? "b" : "i");
                 tag.textContent = bit.slice(1, -1);
+                // Naira amounts in bold look like the design: lime, monospaced.
+                if (bit[0] === "*" && /^[~≈]?₦\s?[\d.,]+[kmb]?$/i.test(tag.textContent.trim()))
+                  tag.className = "money";
                 el.appendChild(tag);
               } else if (bit) {
                 el.appendChild(document.createTextNode(bit));
@@ -400,22 +1127,123 @@
           });
         }
 
-        function add(from, text, extra) {
+        // Scrolling like a regular chat app. The composer is sticky at the bottom of the page, so
+        // "the bottom of the page" puts the newest message just above it, never behind it.
+        var topBar = document.querySelector(".top");
+        var composer = document.querySelector(".composer");
+        var atBottom = true;
+
+        function smooth() {
+          return !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+        }
+        function isNearBottom() {
+          var page = document.documentElement;
+          return window.innerHeight + window.scrollY >= page.scrollHeight - 80;
+        }
+        function scrollToBottom(animate) {
+          window.scrollTo({
+            top: document.documentElement.scrollHeight,
+            behavior: animate && smooth() ? "smooth" : "auto",
+          });
+        }
+
+        // A short answer: show it all above the composer. A long one: put the question just under
+        // the top bar, so the answer can be read from its first line.
+        function revealReply(youLi, sabiLi) {
+          var headerH = topBar.getBoundingClientRect().height;
+          var room = window.innerHeight - headerH - composer.getBoundingClientRect().height;
+          var span = sabiLi.getBoundingClientRect().bottom - youLi.getBoundingClientRect().top;
+          if (span <= room) return scrollToBottom(true);
+          window.scrollTo({
+            top: youLi.getBoundingClientRect().top + window.scrollY - headerH - 16,
+            behavior: smooth() ? "smooth" : "auto",
+          });
+        }
+
+        function showLog() {
+          empty.hidden = true;
+          log.hidden = false;
+        }
+
+        function addYou(text) {
+          showLog();
           var li = document.createElement("li");
-          li.className = "msg " + from + (extra ? " " + extra : "");
-          if (from === "sabi" && !extra) render(li, text);
-          else li.textContent = text;
+          li.className = "msg you";
+          var bubble = document.createElement("div");
+          bubble.className = "you-bubble";
+          bubble.textContent = short(text);
+          bubble.title = text;
+          li.appendChild(bubble);
           log.appendChild(li);
-          li.scrollIntoView({ block: "end", behavior: "smooth" });
+          return li;
+        }
+
+        function addSabi(text) {
+          showLog();
+          var body = String(text || "");
+          // The "_Data by CoinGecko_" footer becomes the small grey line under the message.
+          var credited = false;
+          var footer = /\s*_?Data by CoinGecko_?\s*$/;
+          if (footer.test(body)) {
+            body = body.replace(footer, "");
+            credited = true;
+          }
+          var li = document.createElement("li");
+          li.className = "msg sabi";
+          var row = document.createElement("div");
+          row.className = "sabi-row";
+          var img = document.createElement("img");
+          img.src = LOGO;
+          img.alt = "Sabi";
+          img.width = 32;
+          img.height = 32;
+          var box = document.createElement("div");
+          box.className = "sabi-body";
+          var p = document.createElement("p");
+          p.className = "sabi-text";
+          render(p, body);
+          box.appendChild(p);
+          if (credited) {
+            var meta = document.createElement("div");
+            meta.className = "sabi-meta";
+            var span = document.createElement("span");
+            span.append("Data by ");
+            var a = document.createElement("a");
+            a.href = "https://www.coingecko.com/en/api";
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.textContent = "CoinGecko";
+            span.appendChild(a);
+            meta.appendChild(span);
+            box.appendChild(meta);
+          }
+          row.appendChild(img);
+          row.appendChild(box);
+          li.appendChild(row);
+          log.appendChild(li);
+          return li;
+        }
+
+        function addThinking() {
+          showLog();
+          var li = document.createElement("li");
+          li.className = "thinking-row";
+          li.innerHTML =
+            '<div class="think" aria-hidden="true"><div class="think-halo"></div><div class="think-ring"></div>' +
+            '<div class="think-core"><svg class="think-star" viewBox="0 0 24 24"><path fill="#ADF802" d="M12 1.5C12.7 7.3 16.7 11.3 22.5 12 16.7 12.7 12.7 16.7 12 22.5 11.3 16.7 7.3 12.7 1.5 12 7.3 11.3 11.3 7.3 12 1.5Z"></path></svg></div></div>' +
+            '<span class="sr-only think-label"></span>';
+          li.querySelector(".think-label").textContent = t("thinking");
+          log.appendChild(li);
           return li;
         }
 
         function showHistory(messages) {
           log.textContent = "";
           messages.forEach(function (m) {
-            add(m.from === "sabi" ? "sabi" : "you", m.text);
+            if (m.from === "sabi") addSabi(m.text);
+            else addYou(m.text);
           });
-          document.getElementById("chips").hidden = messages.length > 0;
+          scrollToBottom(false);
         }
 
         async function post(path, body) {
@@ -437,9 +1265,9 @@
           send.disabled = true;
           input.value = "";
           resize();
-          document.getElementById("chips").hidden = true;
-          add("you", q);
-          var thinking = add("sabi", t("thinking"), "thinking");
+          var you = addYou(q);
+          var thinking = addThinking();
+          scrollToBottom(true);
           try {
             var res = await post("", { sessionId: sessionId, text: q, lang: lang });
             thinking.remove();
@@ -454,14 +1282,14 @@
               save("sabi.session", sessionId);
             }
             // The server answered: show its reply. "Offline" is only for real network errors.
-            add("sabi", res.data.reply || t("oops"));
+            revealReply(you, addSabi(res.data.reply || t("oops")));
           } catch (e) {
             thinking.remove();
-            add("sabi", t("offline"));
+            revealReply(you, addSabi(t("offline")));
           }
           busy = false;
           send.disabled = false;
-          input.focus();
+          input.focus({ preventScroll: true });
         }
 
         async function refresh() {
@@ -476,7 +1304,8 @@
 
         function resize() {
           input.style.height = "auto";
-          input.style.height = Math.min(input.scrollHeight, 140) + "px";
+          // Content-box textarea (as in the design): its 20px of padding is not part of the height.
+          input.style.height = Math.min(input.scrollHeight - 20, 160) + "px";
         }
 
         document.getElementById("form").addEventListener("submit", function (e) {
@@ -484,12 +1313,26 @@
           ask(input.value);
         });
         input.addEventListener("keydown", function (e) {
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             ask(input.value);
           }
         });
         input.addEventListener("input", resize);
+        // A growing text box or the phone keyboard must not cover the newest message, but only
+        // follow the bottom when the person is already there (not while they read older messages).
+        window.addEventListener(
+          "scroll",
+          function () {
+            atBottom = isNearBottom();
+          },
+          { passive: true },
+        );
+        function keepBottom() {
+          if (atBottom) scrollToBottom(false);
+        }
+        if (window.ResizeObserver) new ResizeObserver(keepBottom).observe(composer);
+        if (window.visualViewport) window.visualViewport.addEventListener("resize", keepBottom);
         var langButtons = document.querySelectorAll(".langs button");
         for (var i = 0; i < langButtons.length; i++) {
           langButtons[i].addEventListener("click", function (e) {

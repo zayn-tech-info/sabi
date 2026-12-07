@@ -8,92 +8,295 @@
       name="description"
       content="What Sabi stores, who helps run it, and how to delete your data."
     />
+    <meta name="theme-color" content="#0E1309" />
+    <link rel="icon" type="image/png" href="/assets/logo.v1.png" />
+    <link
+      rel="preload"
+      href="/assets/bricolage-latin.v1.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/assets/geist-latin.v1.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <style>
+      /* Same self-hosted fonts and brand colours as the landing page (licenses in /assets). */
+      @font-face {
+        font-family: "Bricolage Grotesque";
+        font-style: normal;
+        font-weight: 500 800;
+        font-stretch: 100%;
+        font-display: swap;
+        src: url("/assets/bricolage-latin-ext.v1.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+          U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "Bricolage Grotesque";
+        font-style: normal;
+        font-weight: 500 800;
+        font-stretch: 100%;
+        font-display: swap;
+        src: url("/assets/bricolage-latin.v1.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/assets/geist-vietnamese.v1.woff2") format("woff2");
+        unicode-range:
+          U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301,
+          U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+      }
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/assets/geist-latin-ext.v1.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+          U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "Geist";
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url("/assets/geist-latin.v1.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        font-style: normal;
+        font-weight: 400 600;
+        font-display: swap;
+        src: url("/assets/geist-mono-latin-ext.v1.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+          U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+          U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        font-style: normal;
+        font-weight: 400 600;
+        font-display: swap;
+        src: url("/assets/geist-mono-latin.v1.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
       :root {
-        --bg: #ffffff;
-        --text: #111111;
-        --muted: #555555;
-        --line: #e6e6e6;
-        --soft: #f3f8f5;
-        --accent: #008751;
-        --radius: 10px;
+        --lime: #adf802;
+        --ink: #0e1309;
+        --paper: #f5f7f0;
+        --moss: #3f6000;
+        --line: #dfe5d6;
+        --muted: #56604e;
+        --card: #ffffff;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #101412;
-          --text: #f2f2f2;
-          --muted: #b5bdb8;
-          --line: #2a312d;
-          --soft: #17201b;
-          --accent: #2fbf7f;
-        }
-      }
-      * {
-        box-sizing: border-box;
+      html,
+      body {
+        overflow-x: clip;
       }
       body {
         margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        font-family:
-          system-ui,
-          -apple-system,
-          "Segoe UI",
-          Roboto,
-          sans-serif;
-        line-height: 1.55;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: "Geist", system-ui, sans-serif;
+        font-size: 17px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--moss);
+      }
+      a:hover {
+        color: var(--ink);
+      }
+      :focus-visible {
+        outline: 2px solid var(--lime);
+        outline-offset: 2px;
+      }
+      .top {
+        background: var(--ink);
+        border-bottom: 1px solid #1e2717;
+      }
+      .top-in {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 20px 32px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: #f4f7ee;
+      }
+      .brand:hover {
+        color: #f4f7ee;
+      }
+      .brand img {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        display: block;
+      }
+      .brand span {
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 700;
+        font-size: 24px;
+        letter-spacing: -0.02em;
+      }
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 10px;
+        background: var(--lime);
+        color: var(--ink);
+        font-weight: 600;
+        font-size: 15px;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .cta:hover {
+        background: #c4ff3a;
+        color: var(--ink);
       }
       main {
-        max-width: 620px;
+        max-width: 680px;
         margin: 0 auto;
-        padding: 32px 16px;
+        padding: 56px 32px 72px;
       }
       h1 {
-        font-size: 32px;
-        line-height: 1.2;
-        margin: 0 0 8px;
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 800;
+        font-size: 48px;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        margin: 0 0 12px;
       }
       h2 {
-        font-size: 20px;
-        margin: 28px 0 8px;
-      }
-      p,
-      li {
-        font-size: 16px;
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 700;
+        font-size: 24px;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+        margin: 40px 0 10px;
       }
       ul {
-        padding-left: 20px;
+        padding-left: 22px;
+        margin: 0;
       }
       li {
-        margin: 5px 0;
+        margin: 6px 0;
+      }
+      li::marker {
+        color: var(--moss);
       }
       .muted {
         color: var(--muted);
       }
       .box {
-        background: var(--soft);
-        border-radius: var(--radius);
-        padding: 14px 18px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--lime);
+        border-radius: 12px;
+        padding: 6px 22px;
       }
       code {
-        font-family: inherit;
-        font-weight: 700;
-      }
-      a {
-        color: var(--accent);
+        font-family: "Geist Mono", ui-monospace, monospace;
+        font-weight: 600;
+        font-size: 0.92em;
+        background: #eefccb;
+        color: var(--ink);
+        border-radius: 6px;
+        padding: 1px 6px;
+        white-space: nowrap;
       }
       footer {
-        border-top: 1px solid var(--line);
-        margin-top: 36px;
-        padding-top: 16px;
-        color: var(--muted);
+        background: var(--ink);
+        color: #8f9a87;
         font-size: 14px;
+      }
+      .foot-in {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 32px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px 32px;
+      }
+      footer a {
+        color: #c9d2c0;
+      }
+      footer a:hover {
+        color: #f4f7ee;
+      }
+      footer .credit a {
+        color: var(--lime);
+      }
+      @media (max-width: 600px) {
+        .top-in {
+          padding: 14px 20px;
+        }
+        .brand img {
+          width: 32px;
+          height: 32px;
+        }
+        .brand span {
+          font-size: 22px;
+        }
+        main {
+          padding: 36px 20px 56px;
+        }
+        h1 {
+          font-size: 38px;
+        }
+        h2 {
+          font-size: 22px;
+        }
+        .foot-in {
+          padding: 28px 20px;
+          flex-direction: column;
+        }
       }
     </style>
   </head>
   <body>
+    <header class="top">
+      <div class="top-in">
+        <a class="brand" href="/">
+          <img src="/assets/logo.v1.png" alt="" width="256" height="256" />
+          <span>Sabi</span>
+        </a>
+        <a class="cta" href="/try">Try in browser</a>
+      </div>
+    </header>
     <main>
-      <p><a href="/">← Sabi</a></p>
       <h1>Privacy note</h1>
       <p class="muted">Short and plain. Last updated December 2026.</p>
 
@@ -152,8 +355,19 @@
           on your phone too.
         </p>
       </div>
-
-      <footer>{{ATTRIBUTION}} · Built on Solana · <a href="/">Home</a></footer>
     </main>
+    <footer>
+      <div class="foot-in">
+        <span class="credit"
+          >Prices and token data by
+          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a> ·
+          Built on Solana</span
+        >
+        <span
+          ><a href="/">Home</a> · <a href="/try">Try in browser</a> · Information, not investment
+          advice.</span
+        >
+      </div>
+    </footer>
   </body>
 </html>

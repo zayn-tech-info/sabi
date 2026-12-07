@@ -355,7 +355,7 @@ describe("public pages", () => {
   it("every page that shows data has the CoinGecko attribution", async () => {
     for (const path of ["/", "/try", "/privacy", "/a/not-a-real-token"]) {
       const html = await (await app.request(`${BASE}${path}`, {}, env)).text();
-      expect(html, path).toMatch(/Data by\s*<a href="https:\/\/www\.coingecko\.com\/en\/api"/);
+      expect(html, path).toMatch(/data by\s*<a href="https:\/\/www\.coingecko\.com\/en\/api"/i);
     }
   });
 });
