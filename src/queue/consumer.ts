@@ -1,6 +1,7 @@
 import { asLanguage, respond, type RespondArgs } from "../brain/respond";
 import { FALLBACK_REPLY, type Language } from "../brain/prompt";
-import { WhatsAppClient, WhatsAppError, whatsAppConfigFromEnv } from "../clients/whatsapp";
+import { channelErrorInfo, type Channel, type ChatClient } from "../channels/types";
+import { WhatsAppClient, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { ConfigError, getConfig } from "../lib/config";
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
@@ -9,7 +10,7 @@ import { DELETE_REQUESTED_EVENT, handleDeleteCommand } from "../privacy/deleteDa
 import { secretWarning, slowDownReply, unsupportedReply } from "../lib/replies";
 import { containsSecret, redactSecrets } from "../lib/secrets";
 import { NOT_HEARD_REPLY, VoiceError, transcribeVoiceNote } from "../voice/transcribe";
-import type { InboundJob } from "./types";
+import { isInboundJob, jobChannel, type InboundJob } from "./types";
 
 /** Answers a text message (the Claude brain). Tests pass a fake one. */
 export type Answerer = (
@@ -22,50 +23,81 @@ export const UNSUPPORTED_REPLY = unsupportedReply("pcm");
 export const SECRET_WARNING = secretWarning("pcm");
 export { slowDownReply };
 
-/** Processes queued WhatsApp messages: rate limit, mark read, reply, store the reply. */
+/** Builds the client for a channel. Throws (e.g. ConfigError) when its keys are missing. */
+export type ClientFactory = (channel: Channel, env: Env) => ChatClient;
+
+/** How the consumer gets a client for each channel. Telegram is added in issue #47. */
+export const chatClientDeps: { factory: ClientFactory } = {
+  factory: (channel, env) => {
+    if (channel === "whatsapp") return new WhatsAppClient(whatsAppConfigFromEnv(env));
+    throw new ConfigError([`${channel} client`]);
+  },
+};
+
+/**
+ * Processes queued chat messages: rate limit, mark read, reply, store the reply. `client` (tests)
+ * is used for WhatsApp jobs; other channels get theirs from `chatClientDeps`.
+ */
 export async function handleQueueBatch(
   batch: MessageBatch<unknown>,
   env: Env,
-  client?: WhatsAppClient,
+  client?: ChatClient,
   answer: Answerer = respond,
 ): Promise<void> {
-  let wa: WhatsAppClient;
-  try {
-    wa = client ?? new WhatsAppClient(whatsAppConfigFromEnv(env));
-  } catch (err) {
-    // e.g. WHATSAPP_TOKEN missing: keep the messages and try again later. After the last retry
-    // they move to the dead-letter queue (sabi-inbound-dlq) instead of being lost.
-    log.error("wa_config_error", { missing: err instanceof ConfigError ? err.missing : undefined });
-    batch.retryAll({ delaySeconds: 300 });
-    return;
-  }
+  // One client per channel, built only when a message for it arrives, so a missing Telegram key
+  // never holds up WhatsApp messages (and the other way round).
+  const clients = new Map<Channel, ChatClient | null>();
+  if (client) clients.set("whatsapp", client);
+  const clientFor = (channel: Channel): ChatClient | null => {
+    if (!clients.has(channel)) {
+      try {
+        clients.set(channel, chatClientDeps.factory(channel, env));
+      } catch (err) {
+        // e.g. WHATSAPP_TOKEN missing: keep the messages and try again later. After the last retry
+        // they move to the dead-letter queue (sabi-inbound-dlq) instead of being lost.
+        log.error(channel === "whatsapp" ? "wa_config_error" : "channel_config_error", {
+          channel,
+          missing: err instanceof ConfigError ? err.missing : undefined,
+        });
+        clients.set(channel, null);
+      }
+    }
+    return clients.get(channel) ?? null;
+  };
 
   for (const message of batch.messages) {
-    const job = message.body as InboundJob;
-    if (job?.type !== "whatsapp_inbound") {
+    const job = message.body;
+    if (!isInboundJob(job)) {
       message.ack(); // Unknown job: drop it rather than retry forever.
       continue;
     }
+    const channel = jobChannel(job);
+    const chat = clientFor(channel);
+    if (!chat) {
+      message.retry({ delaySeconds: 300 });
+      continue;
+    }
     try {
-      const result = await handleInbound(job, env, wa, answer, "queue");
+      const result = await handleInbound(job, env, chat, answer, "queue");
       // The fast path is still answering it: check again later, in case that one dies.
       if (result === "busy") message.retry({ delaySeconds: BUSY_RETRY_SECONDS });
       else message.ack();
     } catch (err) {
-      const retryable = err instanceof WhatsAppError ? err.retryable : true;
-      if (err instanceof WhatsAppError && err.outsideWindow) {
+      const info = channelErrorInfo(err);
+      if (info.outsideWindow) {
         // The user's last message is over 24 hours old: WhatsApp only allows templates now.
         log.warn("wa_outside_window", { attempts: message.attempts });
         message.ack();
         continue;
       }
-      log.error("wa_reply_failed", {
-        retryable,
+      log.error(channel === "whatsapp" ? "wa_reply_failed" : "reply_failed", {
+        channel,
+        retryable: info.retryable,
         attempts: message.attempts,
-        status: err instanceof WhatsAppError ? err.status : undefined,
-        code: err instanceof WhatsAppError ? err.code : undefined,
+        status: info.status,
+        code: info.code,
       });
-      if (retryable) message.retry({ delaySeconds: Math.min(2 ** message.attempts, 30) });
+      if (info.retryable) message.retry({ delaySeconds: Math.min(2 ** message.attempts, 30) });
       else message.ack();
     }
   }
@@ -88,7 +120,7 @@ export type HandleResult = "done" | "busy" | "already_done";
 export async function handleInbound(
   job: InboundJob,
   env: Env,
-  client: WhatsAppClient,
+  client: ChatClient,
   answer: Answerer,
   via: "fast" | "queue",
 ): Promise<HandleResult> {
@@ -176,7 +208,7 @@ interface HandleMeta {
 async function processInbound(
   job: InboundJob,
   env: Env,
-  client: WhatsAppClient,
+  client: ChatClient,
   answer: Answerer,
   meta: HandleMeta,
 ): Promise<void> {
@@ -187,7 +219,8 @@ async function processInbound(
   // Blue ticks + "typing…" while Sabi thinks. Not critical: if it fails, the reply still goes out.
   const markRead = client.markRead(job.waMessageId).catch((err: unknown) => {
     log.warn("wa_mark_read_failed", {
-      status: err instanceof WhatsAppError ? err.status : undefined,
+      channel: jobChannel(job),
+      status: channelErrorInfo(err).status,
     });
   });
 
@@ -236,7 +269,8 @@ async function processInbound(
   }
 
   // "delete my data" / "YES DELETE": handled here, never by Claude (works for voice notes too).
-  const del = await handleDeleteCommand(env.DB, job.userId, text, lang, "whatsapp");
+  const channel = jobChannel(job);
+  const del = await handleDeleteCommand(env.DB, job.userId, text, lang, channel);
   if (del?.step === "deleted") {
     // The user and this message row are gone: send the goodbye, store nothing.
     await sendOnly(job, client, markRead, del.reply);
@@ -257,13 +291,14 @@ async function processInbound(
       waMessageId: job.waMessageId,
       ...(voice ? { voice: true } : {}),
       ...(job.forwarded ? { forwarded: true } : {}),
+      ...(channel !== "whatsapp" ? { channel } : {}),
     });
   } catch (err) {
     // The brain itself broke (missing key, D1 error…). Never leave the user without a reply, and
     // don't retry: a retry would likely fail the same way and could cost Claude tokens twice.
     log.error("answer_failed", { error: err instanceof Error ? err.name : "unknown" });
     await reply(job, env, client, markRead, FALLBACK_REPLY[lang], "answer_failed", {
-      channel: "whatsapp",
+      channel,
       ms: Date.now() - started,
     });
     return;
@@ -277,6 +312,7 @@ async function processInbound(
     waitMs: meta.waitMs,
     ...(voice ? { voice: true, sttMs: voice.sttMs, stt: voice.stt } : {}),
     ...(job.forwarded ? { forwarded: true } : {}),
+    ...(channel !== "whatsapp" ? { channel } : {}),
   });
 }
 
@@ -296,7 +332,7 @@ async function saveTranscript(env: Env, job: InboundJob, text: string): Promise<
 async function reply(
   job: InboundJob,
   env: Env,
-  client: WhatsAppClient,
+  client: ChatClient,
   markRead: Promise<void>,
   text: string,
   eventName: string,
@@ -328,7 +364,7 @@ async function reply(
 /** Sends without storing anything (after the user deleted their data). Never throws. */
 async function sendOnly(
   job: InboundJob,
-  client: WhatsAppClient,
+  client: ChatClient,
   markRead: Promise<void>,
   text: string,
 ): Promise<void> {
@@ -336,9 +372,7 @@ async function sendOnly(
     await Promise.all([client.sendText(job.waId, text), markRead]);
   } catch (err) {
     // The data is already deleted; a retry would find nothing to answer.
-    log.warn("delete_goodbye_failed", {
-      status: err instanceof WhatsAppError ? err.status : undefined,
-    });
+    log.warn("delete_goodbye_failed", { status: channelErrorInfo(err).status });
   }
 }
 

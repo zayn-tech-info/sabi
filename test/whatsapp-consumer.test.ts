@@ -285,7 +285,9 @@ describe("queue consumer: safety", () => {
     const ctx = createExecutionContext();
     await handleQueueBatch(batch, e, undefined, brain);
     const result = await getQueueResult(batch, ctx);
-    expect(result.retryBatch.retry).toBe(true);
+    // Kept for later (retried), not lost and not acked.
+    expect(result.retryMessages.map((m) => m.msgId)).toEqual(["t1"]);
+    expect(result.explicitAcks).toEqual([]);
     expect(String(error.mock.calls[0]![0])).toContain("WHATSAPP_TOKEN");
   });
 });

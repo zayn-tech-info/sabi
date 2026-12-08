@@ -30,8 +30,8 @@ export interface RespondArgs {
   voice?: boolean;
   /** The message was forwarded from another chat. */
   forwarded?: boolean;
-  /** The web chat at /try (WhatsApp when left out). */
-  channel?: "whatsapp" | "web";
+  /** The web chat at /try or Telegram (WhatsApp when left out). */
+  channel?: "whatsapp" | "telegram" | "web";
 }
 
 export async function respond(

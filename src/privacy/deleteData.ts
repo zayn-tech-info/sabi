@@ -100,7 +100,7 @@ export async function hasPendingDelete(
 export async function deleteUserData(
   db: D1Database,
   userId: string,
-  channel: "whatsapp" | "web",
+  channel: "whatsapp" | "telegram" | "web",
 ): Promise<void> {
   await db.batch([
     db.prepare("DELETE FROM web_sessions WHERE user_id = ?").bind(userId),
@@ -126,7 +126,7 @@ export async function handleDeleteCommand(
   userId: string,
   text: string | undefined,
   lang: Language,
-  channel: "whatsapp" | "web",
+  channel: "whatsapp" | "telegram" | "web",
   now = Date.now(),
 ): Promise<DeleteStep | null> {
   if (isDeleteRequest(text)) return { step: "ask", reply: DELETE_CONFIRM_PROMPT[lang] };
