@@ -204,6 +204,7 @@ describe("Telegram links on the pages", () => {
     }
     const landing = await (await app.request(`${BASE}/`, {}, withBot)).text();
     expect(landing).toContain("WhatsApp or Telegram");
+    expect(landing).toContain('href="https://t.me/sabi_naija_bot?startgroup=true"');
   });
 
   it("without a username there are no Telegram buttons", async () => {

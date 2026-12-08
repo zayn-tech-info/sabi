@@ -11,7 +11,14 @@ import { safeEqual } from "../lib/safeEqual";
 import { containsSecret, redactSecrets } from "../lib/secrets";
 import { handleInbound, type Answerer } from "../queue/consumer";
 import type { InboundJob } from "../queue/types";
-import { parseTelegramUpdate, type TelegramInbound } from "../telegram/parse";
+import {
+  botIdFromToken,
+  parseMembershipUpdate,
+  parseTelegramUpdate,
+  type BotIdentity,
+  type MembershipChange,
+  type TelegramInbound,
+} from "../telegram/parse";
 
 export const telegram = new Hono<{ Bindings: Env }>();
 
@@ -34,11 +41,20 @@ telegram.post("/", async (c) => {
   } catch {
     return c.text("OK");
   }
-  const parsed = parseTelegramUpdate(update);
-  if (!parsed) return c.text("OK"); // A group, an edit, a bot…: ignored.
+  const bot = botIdentity(c.env);
+  const membership = parseMembershipUpdate(update, bot);
+  if (membership) {
+    await onMembership(c.env, membership, bot, executionCtxOf(c));
+    return c.text("OK");
+  }
+  // A group message not addressed to Sabi, an edit, a bot…: ignored before anything is stored.
+  const parsed = parseTelegramUpdate(update, bot);
+  if (!parsed) return c.text("OK");
 
-  const secretWarning = parsed.text !== undefined && containsSecret(parsed.text);
-  const msg = secretWarning ? { ...parsed, text: redactSecrets(parsed.text!) } : parsed;
+  const secretWarning =
+    (parsed.text !== undefined && containsSecret(parsed.text)) ||
+    (parsed.quoted?.text !== undefined && containsSecret(parsed.quoted.text));
+  const msg = secretWarning ? withoutSecrets(parsed) : parsed;
   const now = Date.now();
   const userId = await upsertUser(c.env.DB, msg, now);
   const inserted = await saveInbound(c.env.DB, msg, userId, now);
@@ -59,26 +75,143 @@ telegram.post("/", async (c) => {
   }
   await trackEvent(c.env.DB, "message_in", {
     userId,
-    props: { kind: msg.kind, secretWarning, channel: "telegram" },
+    props: {
+      kind: msg.kind,
+      secretWarning,
+      channel: "telegram",
+      ...(msg.chatType === "group" ? { group: true } : {}),
+      ...(msg.quoted ? { quoted: msg.quoted.kind } : {}),
+    },
   });
   log.info("tg_webhook", { queued: 1, duplicates: 0 });
   startFastPath(c.env, job, executionCtxOf(c));
   return c.text("OK");
 });
 
+/** The person (private chat) or the group, by Telegram chat id. */
 async function upsertUser(db: D1Database, msg: TelegramInbound, now: number): Promise<string> {
+  const group = msg.chatType === "group";
+  return upsertChat(
+    db,
+    msg.chatId,
+    group ? (msg.chatTitle ?? null) : (msg.name ?? null),
+    group,
+    now,
+  );
+}
+
+async function upsertChat(
+  db: D1Database,
+  chatId: string,
+  name: string | null,
+  group: boolean,
+  now: number,
+): Promise<string> {
   const row = await db
     .prepare(
-      `INSERT INTO users (id, tg_id, display_name, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO users (id, tg_id, display_name, is_group, created_at, last_seen_at)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(tg_id) DO UPDATE SET
          last_seen_at = excluded.last_seen_at,
-         display_name = COALESCE(excluded.display_name, users.display_name)
+         display_name = COALESCE(excluded.display_name, users.display_name),
+         is_group = excluded.is_group
        RETURNING id`,
     )
-    .bind(crypto.randomUUID(), msg.chatId, msg.name ?? null, now, now)
+    .bind(crypto.randomUUID(), chatId, name, group ? 1 : 0, now, now)
     .first<{ id: string }>();
   if (!row) throw new Error("user upsert returned no row");
   return row.id;
+}
+
+/** What's kept in the conversation history: in a group, who asked and what they pointed at. */
+export function historyText(msg: TelegramInbound): string | null {
+  const own = msg.text ?? (msg.kind === "audio" ? "" : null);
+  if (own === null && !msg.quoted) return null;
+  const q = msg.quoted;
+  const pointed = q
+    ? `[replying to ${q.fromSabi ? "Sabi" : (q.authorName ?? "a message")}: ${
+        q.kind === "audio"
+          ? "a voice note"
+          : q.text
+            ? `"${q.text.slice(0, 300)}"`
+            : "a photo or file"
+      }] `
+    : "";
+  const body = `${pointed}${own ?? ""}`.trim();
+  return msg.chatType === "group" ? `${msg.name ?? "Someone"}: ${body}` : body || null;
+}
+
+function withoutSecrets(msg: TelegramInbound): TelegramInbound {
+  return {
+    ...msg,
+    ...(msg.text !== undefined ? { text: redactSecrets(msg.text) } : {}),
+    ...(msg.quoted
+      ? {
+          quoted: {
+            ...msg.quoted,
+            ...(msg.quoted.text !== undefined ? { text: redactSecrets(msg.quoted.text) } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+export function botIdentity(env: Env): BotIdentity {
+  const username = String(env.TELEGRAM_BOT_USERNAME ?? "").replace(/^@/, "") || undefined;
+  const id = botIdFromToken(env.TELEGRAM_BOT_TOKEN);
+  return { ...(username ? { username } : {}), ...(id ? { id } : {}) };
+}
+
+/** Said once when Sabi is added to a group. */
+export function groupIntro(bot: BotIdentity): string {
+  const at = bot.username ? `@${bot.username}` : "my name";
+  const dm = bot.username ? `t.me/${bot.username}` : "a private chat with me";
+  return [
+    "👋 Hello everyone! I'm *Sabi*, the crypto friend wey sabi your language.",
+    "",
+    `Reply to any message with *${at}* and I go check am: a coin, a "course", an "investment" offer, even a voice note. You fit ask me question too: "${at} wetin be rug pull?"`,
+    "",
+    `Your wallet, swaps and price alerts stay private: chat me directly at ${dm}.`,
+    "",
+    "_I only read messages wey tag me or reply me._",
+  ].join("\n");
+}
+
+/** Added to a group: say hello. Removed: delete everything Sabi kept for that group. */
+async function onMembership(
+  env: Env,
+  change: MembershipChange,
+  bot: BotIdentity,
+  ctx: ExecutionContext | null,
+): Promise<void> {
+  if (!change.joined) {
+    await env.DB.prepare("DELETE FROM users WHERE tg_id = ? AND is_group = 1")
+      .bind(change.chatId)
+      .run();
+    log.info("tg_group_left");
+    return;
+  }
+  const now = Date.now();
+  const userId = await upsertChat(env.DB, change.chatId, change.title ?? null, true, now);
+  const intro = groupIntro(bot);
+  const send = async () => {
+    try {
+      const client =
+        telegramFastPathDeps.client?.() ?? new TelegramClient(telegramConfigFromEnv(env));
+      const outId = await client.sendText(change.chatId, intro);
+      await env.DB.prepare(
+        `INSERT INTO messages (id, wa_message_id, user_id, direction, kind, text, created_at)
+         VALUES (?, ?, ?, 'out', 'text', ?, ?)`,
+      )
+        .bind(crypto.randomUUID(), outId || null, userId, intro, now)
+        .run();
+      log.info("tg_group_joined");
+    } catch (err) {
+      log.warn("tg_group_intro_failed", { error: err instanceof Error ? err.name : "unknown" });
+    }
+  };
+  if (ctx) ctx.waitUntil(send());
+  else await send();
 }
 
 async function saveInbound(
@@ -98,7 +231,7 @@ async function saveInbound(
       msg.messageId,
       userId,
       msg.kind,
-      msg.text ?? null,
+      historyText(msg),
       msg.mediaId ?? null,
       now,
     )
@@ -120,6 +253,11 @@ function toJob(msg: TelegramInbound, userId: string, secretWarning: boolean): In
     ...(msg.mimeType ? { mimeType: msg.mimeType } : {}),
     ...(msg.voice ? { voice: true } : {}),
     ...(msg.forwarded ? { forwarded: true } : {}),
+    ...(msg.chatType === "group" ? { group: true } : {}),
+    ...(msg.chatType === "group" && msg.name ? { senderName: msg.name } : {}),
+    ...(msg.chatType === "group" && msg.senderId ? { senderId: msg.senderId } : {}),
+    ...(msg.threadId ? { threadId: msg.threadId } : {}),
+    ...(msg.quoted ? { quoted: msg.quoted } : {}),
   };
 }
 

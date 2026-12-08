@@ -4,6 +4,7 @@
 
 **Try it:** [Chat on WhatsApp](https://wa.me/2347059938471?text=Hi%20Sabi) ·
 [Chat on Telegram](https://t.me/sabitgai_bot?start=hi) ·
+[Add Sabi to a Telegram group](https://t.me/sabitgai_bot?startgroup=true) ·
 [Try in your browser](https://sabi.gift-card-balance-checker.workers.dev/try) (no app
 needed) · [Website](https://sabi.gift-card-balance-checker.workers.dev) ·
 [Give feedback](https://sabi.gift-card-balance-checker.workers.dev/feedback)
@@ -192,6 +193,22 @@ the words and never passes them to the AI.
 
 <img src="docs/img/wa-seed-warning.webp" alt="A test seed phrase is sent; Sabi replies 'Abeg STOP! Never send your 12 secret words…'" width="280" />
 
+### "@Sabi, abeg check this one."
+
+Dolapo's Telegram groups never go quiet: a "CA" drops, a "signal" promises 10x, someone sells a
+masterclass. So Sabi joins the group too. Anyone can reply to a message with **@sabitgai_bot**,
+and nothing else, and Sabi works out what's useful: a scam check for a coin, the red flags in a
+"course" or "investment" pitch, an answer to a question, or a short "you want me to check X or
+Y?" when it isn't sure. Add a question ("@sabitgai_bot how much be this for naira?") and Sabi
+answers that first. Tag a voice note and Sabi listens to it. Reply to Sabi's answer to keep
+going.
+
+In a group, Sabi only reads messages that tag it or reply to it; everything else is dropped
+unread. Wallets, swaps and alerts stay in your private chat with Sabi, and removing Sabi from a
+group deletes what it kept for that group.
+
+<!-- Telegram group screenshot (a tag on a coin or a "course" message) goes here. -->
+
 ### No WhatsApp or Telegram?
 
 Judges and anyone else can use the same Sabi in the browser at
@@ -215,16 +232,17 @@ next to the demo.
 Everything here works the same on [WhatsApp](https://wa.me/2347059938471?text=Hi%20Sabi) and
 [Telegram](https://t.me/sabitgai_bot?start=hi), and in the web chat.
 
-| Feature             | What you send                                                    | What you get                                                                                                          |
-| ------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Prices in naira** | "Wetin be SOL price?"                                            | The price in ₦ (and $), with the 24h change                                                                           |
-| **Wallet worth**    | Connect your wallet once, or paste any address                   | Total in ₦, each token, the change since yesterday; spam and dead tokens left out                                     |
-| **Scam check**      | A token address or name from a group                             | 🟢 / 🟡 / 🔴 with plain reasons: who can print or freeze the coin, pool money, top holders, age, sell pressure        |
-| **Safe swaps**      | "Swap ₦500 of SOL to USDC"                                       | A one-time link: a naira summary and a price check, then **you** approve in Phantom; "Done ✅" with a Solscan receipt |
-| **Price alerts**    | "Tell me when SOL reach ₦300k"                                   | One message when it happens (on WhatsApp even after 24h, using an approved template)                                  |
-| **Voice notes**     | A voice note in Pidgin, English or Yorùbá                        | The same answers, understood from speech, replied in text                                                             |
-| **Web chat**        | [`/try`](https://sabi.gift-card-balance-checker.workers.dev/try) | The same brain and tools in the browser, light or dark                                                                |
-| **Delete my data**  | "delete my data", then "YES DELETE"                              | Everything Sabi stored about you is deleted                                                                           |
+| Feature             | What you send                                                           | What you get                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Prices in naira** | "Wetin be SOL price?"                                                   | The price in ₦ (and $), with the 24h change                                                                           |
+| **Wallet worth**    | Connect your wallet once, or paste any address                          | Total in ₦, each token, the change since yesterday; spam and dead tokens left out                                     |
+| **Scam check**      | A token address or name from a group                                    | 🟢 / 🟡 / 🔴 with plain reasons: who can print or freeze the coin, pool money, top holders, age, sell pressure        |
+| **Safe swaps**      | "Swap ₦500 of SOL to USDC"                                              | A one-time link: a naira summary and a price check, then **you** approve in Phantom; "Done ✅" with a Solscan receipt |
+| **Price alerts**    | "Tell me when SOL reach ₦300k"                                          | One message when it happens (on WhatsApp even after 24h, using an approved template)                                  |
+| **Voice notes**     | A voice note in Pidgin, English or Yorùbá                               | The same answers, understood from speech, replied in text                                                             |
+| **Telegram groups** | Reply to any message with @sabitgai_bot (a coin, a pitch, a voice note) | Sabi checks it in the group: scam verdict, red flags or an answer, then one follow-up offer                           |
+| **Web chat**        | [`/try`](https://sabi.gift-card-balance-checker.workers.dev/try)        | The same brain and tools in the browser, light or dark                                                                |
+| **Delete my data**  | "delete my data", then "YES DELETE"                                     | Everything Sabi stored about you is deleted                                                                           |
 
 ## Under the hood
 
@@ -252,7 +270,9 @@ flowchart LR
   Worker checks the sender (Meta's signature, Telegram's secret header), answers within
   milliseconds and puts the message on a **Cloudflare Queue**, so slow work never makes either app
   retry. One chat-client interface (`src/channels/`) lets the same brain, tools, limits and safety
-  checks answer on both apps.
+  checks answer on both apps. In Telegram groups the webhook keeps only messages that tag Sabi
+  or reply to it, and passes along the message they point at (text, or a voice note that Sabi
+  transcribes).
 - **The brain** is Claude (Anthropic) with tools. Claude understands the question and writes the
   reply in the user's language, but **all numbers and verdicts are computed in code** and handed
   to Claude pre-formatted, so it only copies them.
@@ -366,7 +386,7 @@ migrations with `--remote`, add the keys with `wrangler secret put <NAME>` (or
 `https://<your-worker>/webhooks/whatsapp`.
 
 **Admin scripts** (need the Worker's `ADMIN_TOKEN` secret): `npm run eval:brain` (the brain
-eval, 44 cases), `npm run stats` (usage counts), `npm run report -- --since 2026-12-10`
+eval, 50 cases), `npm run stats` (usage counts), `npm run report -- --since 2026-12-10`
 (testing report with feedback), `npm run telegram:setup` / `telegram:status` (point the Telegram
 bot at the Worker, check its webhook) and `npm run smoke:*` live checks.
 
@@ -391,7 +411,7 @@ src/
                   /webhooks/telegram
 web/              the pages (HTML) and their fonts and images
 migrations/       D1 database schema
-test/             423 tests
+test/             443 tests
 SABI_PLAN.md      the full build plan
 ```
 

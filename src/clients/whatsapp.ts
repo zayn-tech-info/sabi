@@ -1,3 +1,4 @@
+import type { SendOptions } from "../channels/types";
 import { requireSecrets } from "../lib/config";
 
 // WhatsApp Cloud API client (Meta Graph API). Docs: https://developers.facebook.com/docs/whatsapp/cloud-api
@@ -68,18 +69,20 @@ export class WhatsAppClient {
   }
 
   /** Sends a plain text message. Returns the new WhatsApp message id. */
-  async sendText(to: string, body: string, replyToMessageId?: string): Promise<string> {
+  /** `opts.replyTo` (a wamid) makes it a reply to that message; topics don't exist on WhatsApp. */
+  async sendText(to: string, body: string, opts: SendOptions = {}): Promise<string> {
     const res = await this.postMessage({
       to,
       type: "text",
       text: { body, preview_url: false },
-      ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {}),
+      ...(opts.replyTo ? { context: { message_id: opts.replyTo } } : {}),
     });
     return res.messages?.[0]?.id ?? "";
   }
 
   /** Marks an incoming message as read (blue ticks) and shows "typing…" while Sabi works. */
-  async markRead(messageId: string, showTyping = true): Promise<void> {
+  async markRead(messageId: string, opts: SendOptions & { typing?: boolean } = {}): Promise<void> {
+    const showTyping = opts.typing !== false;
     await this.graph(`/${this.cfg.phoneNumberId}/messages`, {
       method: "POST",
       json: {

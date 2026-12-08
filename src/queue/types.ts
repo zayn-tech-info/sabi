@@ -1,4 +1,5 @@
 import type { Channel } from "../channels/types";
+import type { QuotedMessage } from "../telegram/parse";
 import type { InboundKind } from "../whatsapp/parse";
 
 /** One incoming chat message (WhatsApp or Telegram), waiting in the queue to be answered. */
@@ -25,6 +26,15 @@ export interface InboundJob {
   forwarded?: boolean;
   /** The message contained a seed phrase or private key (already hidden in `text`). */
   secretWarning?: boolean;
+  /** Telegram: the message came from a group (the job's user is the group). */
+  group?: boolean;
+  /** Telegram groups: the sender's first name, and their id for per-person limits (never log it). */
+  senderName?: string;
+  senderId?: string;
+  /** Telegram forum groups: the topic to answer in. */
+  threadId?: string;
+  /** Telegram: the message this one replies to. */
+  quoted?: QuotedMessage;
 }
 
 /** The job's channel: older jobs have none and are WhatsApp. */

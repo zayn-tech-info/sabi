@@ -1,14 +1,19 @@
 // Admin-only routes for live checks that need keys only the Worker has (e.g. Helius, whose key goes in
 // the URL). Locked by the ADMIN_TOKEN secret (header x-sabi-admin-token). Without ADMIN_TOKEN set, the
 // routes don't exist (404). Responses never contain keys: only check results and public chain data.
+import type { Context } from "hono";
 import { Hono } from "hono";
 import { createConnectLink } from "../actions/connect";
 import { phantomBrowseLink } from "../actions/store";
-import { runBrain } from "../brain/agent";
+import { runBrain, type BrainResult } from "../brain/agent";
 import { claudeFromEnv } from "../brain/claude";
 import { judgeReply } from "../brain/judge";
 import { detectLanguage } from "../brain/language";
-import { asLanguage, classifyAddresses, userTexts } from "../brain/respond";
+import type { Language } from "../brain/prompt";
+import { asLanguage, classifyAddresses, composeTurn, userTexts } from "../brain/respond";
+import type { ToolContext } from "../brain/tools";
+import type { QuotedMessage } from "../telegram/parse";
+import { telegramLink } from "./pages";
 import { coinGeckoFromEnv } from "../clients/coingecko";
 import { HeliusError, heliusFromEnv } from "../clients/helius";
 import { jupiterFromEnv } from "../clients/jupiter";
@@ -135,11 +140,24 @@ admin.post("/telegram/setup", async (c) => {
   }
   try {
     const tg = new TelegramClient(telegramConfigFromEnv(c.env));
-    const me = await tg.getMe();
     const url = new URL("/webhooks/telegram", c.env.PUBLIC_BASE_URL).toString();
     await tg.setWebhook(url, secret);
-    const info = await tg.getWebhookInfo();
-    return c.json({ ok: true, bot: me.username ?? null, webhook: webhookSummary(info) });
+    // Groups: Sabi must see "@sabi" on replies to other people's messages (see the client).
+    let privacy: string = "off";
+    try {
+      await tg.readAllGroupMessages();
+    } catch (err) {
+      privacy =
+        err instanceof TelegramError ? `not_changed: ${err.message.slice(0, 120)}` : "error";
+    }
+    const [me, info] = await Promise.all([tg.getMe(), tg.getWebhookInfo()]);
+    return c.json({
+      ok: true,
+      bot: me.username ?? null,
+      readsGroupMentions: me.can_read_all_group_messages ?? null,
+      privacy,
+      webhook: webhookSummary(info),
+    });
   } catch (err) {
     return c.json(telegramAdminError(err), 502);
   }
@@ -153,6 +171,7 @@ admin.get("/telegram/status", async (c) => {
     return c.json({
       ok: Boolean(info.url) && !info.last_error_message,
       bot: me.username ?? null,
+      readsGroupMentions: me.can_read_all_group_messages ?? null,
       webhook: webhookSummary(info),
       secretSet: Boolean(c.env.TELEGRAM_WEBHOOK_SECRET),
     });
@@ -429,6 +448,10 @@ interface BrainRequest {
   rubric?: unknown;
   /** Pretend alerts the user already has: [{symbol, direction, targetNgn}]. */
   alerts?: unknown;
+  /** A Telegram group: {senderName}. Personal tools are off, as in a real group. */
+  group?: unknown;
+  /** The message this one replies to: {kind: "text" | "audio", text, authorName?, fromSabi?, forwarded?}. */
+  quoted?: unknown;
 }
 
 /** The eval's pretend alerts (nothing is read from the database). */
@@ -461,7 +484,16 @@ function evalAlerts(raw: unknown): SavedAlert[] {
 admin.post("/brain", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as BrainRequest;
   const text = typeof body.text === "string" ? body.text.trim() : "";
-  if (!text || text.length > 2000) return c.json({ error: "text must be 1-2000 characters" }, 400);
+  const quoted = evalQuoted(body.quoted);
+  const group =
+    typeof body.group === "object" && body.group !== null
+      ? { senderName: String((body.group as { senderName?: unknown }).senderName ?? "") || null }
+      : null;
+  // A bare tag in a group has no words of its own, but it must point at a message.
+  if ((!text && !quoted) || text.length > 2000) {
+    return c.json({ error: "text must be 1-2000 characters" }, 400);
+  }
+  const turn = composeTurn({ text, ...(group ? { group } : {}), ...(quoted ? { quoted } : {}) });
   const history = Array.isArray(body.history)
     ? (body.history as { role?: unknown; text?: unknown }[])
         .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.text === "string")
@@ -470,7 +502,7 @@ admin.post("/brain", async (c) => {
     : [];
   const started = Date.now();
 
-  if (containsSecret(text)) {
+  if (containsSecret(turn)) {
     return c.json({ reply: SECRET_WARNING, outcome: "secret_warning", toolCalls: [], ms: 0 });
   }
 
@@ -479,12 +511,13 @@ admin.post("/brain", async (c) => {
   const claude = claudeFromEnv(c.env);
   const helius = heliusFromEnv(c.env, undefined, { timeoutMs: 4_000, maxRetries: 0 });
   const [language, addresses] = await Promise.all([
-    detectLanguage(claude, text, userTexts(history)),
-    classifyAddresses(helius, text),
+    text ? detectLanguage(claude, text, userTexts(history)) : Promise.resolve(null),
+    classifyAddresses(helius, [quoted?.text, text].filter(Boolean).join("\n")),
   ]);
+  const personal = group ? {} : evalPersonalDeps(c.env, body);
   const res = await runBrain(
     {
-      text,
+      text: turn,
       history,
       language: asLanguage(body.language),
       messageLanguage: language,
@@ -495,68 +528,108 @@ admin.post("/brain", async (c) => {
       voice: body.voice === true,
       forwarded: body.forwarded === true,
       ...(body.channel === "web" || body.channel === "telegram" ? { channel: body.channel } : {}),
+      ...(group
+        ? { group: { senderName: group.senderName, privateChatLink: telegramLink(c.env) } }
+        : {}),
       now: Date.now(),
     },
     {
       claude,
       cg: coinGeckoFromEnv(c.env),
       helius,
-      saveWallet: async () => "saved",
-      // Example links (nothing is created): the eval only checks Sabi sends them.
-      createConnectLink: async () => {
-        const page = new URL("/a/EVAL", c.env.PUBLIC_BASE_URL);
+      ...personal,
+    },
+  );
+  return finishBrainEval(c, body, turn, language, res, started);
+});
+
+/** The quoted message an eval case replies to, if any. */
+function evalQuoted(v: unknown): QuotedMessage | null {
+  if (typeof v !== "object" || v === null) return null;
+  const q = v as Record<string, unknown>;
+  if (typeof q.text !== "string" || !q.text.trim()) return null;
+  return {
+    kind: q.kind === "audio" ? "audio" : "text",
+    text: q.text.slice(0, 1500),
+    ...(typeof q.authorName === "string" ? { authorName: q.authorName.slice(0, 80) } : {}),
+    ...(q.fromSabi === true ? { fromSabi: true } : {}),
+    ...(q.forwarded === true ? { forwarded: true } : {}),
+  };
+}
+
+/** Wallet, connect link, alerts and swaps for an eval case: realistic, but nothing is saved. */
+function evalPersonalDeps(
+  env: Env,
+  body: BrainRequest,
+): Pick<ToolContext, "saveWallet" | "createConnectLink" | "swap" | "alerts"> {
+  return {
+    saveWallet: async () => "saved",
+    // Example links (nothing is created): the eval only checks Sabi sends them.
+    createConnectLink: async () => {
+      const page = new URL("/a/EVAL", env.PUBLIC_BASE_URL);
+      return {
+        phoneLink: phantomBrowseLink(page.toString(), page.origin),
+        computerLink: page.toString(),
+        expiresInMinutes: 10,
+      };
+    },
+    // Alerts: real price lookup, nothing saved; the eval only checks the tool is used.
+    alerts: {
+      create: async (token, targetNgn) => ({
+        status: "created" as const,
+        alert: {
+          id: "EVAL",
+          tokenRef: token.tokenRef,
+          name: token.name,
+          symbol: token.symbol,
+          direction: targetNgn > token.priceNgn ? ("above" as const) : ("below" as const),
+          targetNgn,
+          expiresAt: Date.now() + 30 * 86_400_000,
+        },
+        active: 1,
+      }),
+      list: async () => evalAlerts(body.alerts),
+      remove: async (n) => {
+        const list = evalAlerts(body.alerts);
+        const alert = list[n - 1];
+        return alert
+          ? { status: "deleted" as const, alert, left: list.length - 1 }
+          : { status: "not_found" as const };
+      },
+    },
+    // Real prices, quotes and price guard; an example link (nothing saved) and no balance check.
+    swap: {
+      mode: swapMode(env),
+      jupiter: jupiterFromEnv(env),
+      practiceRpc: null,
+      limits: guardLimits(env),
+      createLink: async () => {
+        const page = new URL("/a/EVAL", env.PUBLIC_BASE_URL);
         return {
           phoneLink: phantomBrowseLink(page.toString(), page.origin),
           computerLink: page.toString(),
           expiresInMinutes: 10,
         };
       },
-      // Alerts: real price lookup, nothing saved; the eval only checks the tool is used.
-      alerts: {
-        create: async (token, targetNgn) => ({
-          status: "created" as const,
-          alert: {
-            id: "EVAL",
-            tokenRef: token.tokenRef,
-            name: token.name,
-            symbol: token.symbol,
-            direction: targetNgn > token.priceNgn ? ("above" as const) : ("below" as const),
-            targetNgn,
-            expiresAt: Date.now() + 30 * 86_400_000,
-          },
-          active: 1,
-        }),
-        list: async () => evalAlerts(body.alerts),
-        remove: async (n) => {
-          const list = evalAlerts(body.alerts);
-          const alert = list[n - 1];
-          return alert
-            ? { status: "deleted" as const, alert, left: list.length - 1 }
-            : { status: "not_found" as const };
-        },
-      },
-      // Real prices, quotes and price guard; an example link (nothing saved) and no balance check.
-      swap: {
-        mode: swapMode(c.env),
-        jupiter: jupiterFromEnv(c.env),
-        practiceRpc: null,
-        limits: guardLimits(c.env),
-        createLink: async () => {
-          const page = new URL("/a/EVAL", c.env.PUBLIC_BASE_URL);
-          return {
-            phoneLink: phantomBrowseLink(page.toString(), page.origin),
-            computerLink: page.toString(),
-            expiresInMinutes: 10,
-          };
-        },
-      },
     },
-  );
+  };
+}
+
+/** Grades an eval reply (when the case has a rubric) and answers the eval script. */
+async function finishBrainEval(
+  c: Context<{ Bindings: Env }>,
+  body: BrainRequest,
+  turn: string,
+  language: Language | null,
+  res: BrainResult,
+  started: number,
+): Promise<Response> {
+  const claude = claudeFromEnv(c.env);
   const ms = Date.now() - started;
   const judge =
     typeof body.rubric === "string" && body.rubric
       ? await judgeReply(claude, {
-          userText: text,
+          userText: turn,
           reply: res.text,
           rubric: body.rubric,
           toolsUsed: res.toolCalls.map((t) => `${t.name} → ${toolOutcome(t.output)}`),
@@ -575,7 +648,7 @@ admin.post("/brain", async (c) => {
     ms,
     ...(judge ? { judge } : {}),
   });
-});
+}
 
 /** "ok", or the tool's error code (e.g. "no_wallet"), for the judge. */
 function toolOutcome(output: string): string {
