@@ -74,5 +74,8 @@
     // Sabi's public WhatsApp number, digits only (for the wa.me link on the landing page). Public on
     // purpose: people need it to start a chat.
     "WHATSAPP_DISPLAY_NUMBER": "2347059938471",
+    // Sabi's Telegram bot username, without "@" (for the t.me links). Empty hides the Telegram
+    // buttons. The bot token itself is the TELEGRAM_BOT_TOKEN secret, set in Cloudflare.
+    "TELEGRAM_BOT_USERNAME": "",
   },
 }

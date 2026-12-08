@@ -40,7 +40,7 @@ const list = (o: Record<string, unknown>) =>
 
 console.log(`Sabi stats at ${s.at}`);
 console.log(
-  `Users:     ${s.users.total} (WhatsApp ${s.users.whatsapp}, web ${s.users.web}); ` +
+  `Users:     ${s.users.total} (WhatsApp ${s.users.whatsapp}, Telegram ${s.users.telegram}, web ${s.users.web}); ` +
     `active 24h ${s.users.active24h}, 7d ${s.users.active7d}`,
 );
 console.log(

@@ -5,7 +5,14 @@ const DAY_MS = 86_400_000;
 
 export interface Stats {
   at: string;
-  users: { total: number; whatsapp: number; web: number; active24h: number; active7d: number };
+  users: {
+    total: number;
+    whatsapp: number;
+    telegram: number;
+    web: number;
+    active24h: number;
+    active7d: number;
+  };
   messages: {
     in: { total: number; last24h: number; voice: number };
     out: { total: number; last24h: number };
@@ -38,7 +45,8 @@ export async function collectStats(db: D1Database, now = Date.now()): Promise<St
     await db.batch<Row>([
       db
         .prepare(
-          `SELECT COUNT(*) AS total, SUM(wa_id IS NOT NULL) AS whatsapp, SUM(wa_id IS NULL) AS web,
+          `SELECT COUNT(*) AS total, SUM(wa_id IS NOT NULL) AS whatsapp, SUM(tg_id IS NOT NULL) AS telegram,
+                SUM(wa_id IS NULL AND tg_id IS NULL) AS web,
                 SUM(last_seen_at >= ?1) AS active24h, SUM(last_seen_at >= ?2) AS active7d
          FROM users`,
         )
@@ -106,6 +114,7 @@ export async function collectStats(db: D1Database, now = Date.now()): Promise<St
     users: {
       total: n(u.total),
       whatsapp: n(u.whatsapp),
+      telegram: n(u.telegram),
       web: n(u.web),
       active24h: n(u.active24h),
       active7d: n(u.active7d),
@@ -155,7 +164,7 @@ function nest(rows: Row[], outer: string, inner: string): Record<string, Record<
 /** Numbers for one period, e.g. the testing round: `GET /admin/stats?since=2026-12-10`. */
 export interface PeriodStats {
   since: string;
-  users: { new: number; newWhatsapp: number; newWeb: number; active: number };
+  users: { new: number; newWhatsapp: number; newTelegram: number; newWeb: number; active: number };
   messages: { in: number; out: number; voice: number; voiceShare: number };
   tools: Record<string, number>;
   wallets: number;
@@ -169,7 +178,9 @@ export async function collectPeriod(db: D1Database, since: number): Promise<Peri
     db
       .prepare(
         `SELECT SUM(created_at >= ?1) AS new, SUM(created_at >= ?1 AND wa_id IS NOT NULL) AS wa,
-                SUM(created_at >= ?1 AND wa_id IS NULL) AS web, SUM(last_seen_at >= ?1) AS active
+                SUM(created_at >= ?1 AND tg_id IS NOT NULL) AS tg,
+                SUM(created_at >= ?1 AND wa_id IS NULL AND tg_id IS NULL) AS web,
+                SUM(last_seen_at >= ?1) AS active
          FROM users`,
       )
       .bind(since),
@@ -218,7 +229,13 @@ export async function collectPeriod(db: D1Database, since: number): Promise<Peri
   const fb = feedback!.results[0] ?? {};
   return {
     since: new Date(since).toISOString(),
-    users: { new: n(u.new), newWhatsapp: n(u.wa), newWeb: n(u.web), active: n(u.active) },
+    users: {
+      new: n(u.new),
+      newWhatsapp: n(u.wa),
+      newTelegram: n(u.tg),
+      newWeb: n(u.web),
+      active: n(u.active),
+    },
     messages: {
       in: n(msgIn.total),
       out: n(msgOut.total),

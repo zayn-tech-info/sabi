@@ -2,6 +2,8 @@
 
 **The crypto friend wey sabi your language.**
 
+<!-- Add "[Chat on Telegram](https://t.me/<bot>?start=hi) ·" to the line below once the bot exists. -->
+
 **Try it:** [Chat on WhatsApp](https://wa.me/2347059938471?text=Hi%20Sabi) ·
 [Try in your browser](https://sabi.gift-card-balance-checker.workers.dev/try) (no WhatsApp
 needed) · [Website](https://sabi.gift-card-balance-checker.workers.dev) ·
@@ -70,9 +72,10 @@ I couldn't be that friend for Dolapo. So I built one.
 
 _Sabi_ is Pidgin for "to know". Someone who sabi is someone who knows.
 
-Sabi lives on WhatsApp, where Dolapo already spends her day. You talk to it the way you'd talk
-to a friend: in **Pidgin, English or Yorùbá**, by text or by **voice note**. It answers in
-seconds, at 2am if need be, and it never gets tired of "small" questions.
+Sabi lives on WhatsApp, where Dolapo already spends her day, and on Telegram, where a lot of
+crypto talk happens. You talk to it the way you'd talk to a friend: in **Pidgin, English or
+Yorùbá**, by text or by **voice note**. It answers in seconds, at 2am if need be, and it never
+gets tired of "small" questions.
 
 - Every price and every wallet total comes back **in naira**, from live CoinGecko data.
 - Paste a coin or a suspicious message and Sabi tells you 🟢, 🟡 or 🔴, and **why**, in plain
@@ -100,7 +103,7 @@ uses for every naira figure.
 ### "Abeg, I no wan type."
 
 Plenty of people would rather talk than type. Send a voice note and Sabi understands it, in
-Pidgin, English or Yorùbá, and replies (with a voice note back if you like). Here one voice note
+Pidgin, English or Yorùbá, and replies in text you can read again later. Here one voice note
 starts a casual chat, and another sets up two price alerts.
 
 <p>
@@ -204,8 +207,9 @@ next to the demo.
 | **Wallet worth**    | Connect your wallet once, or paste any address                   | Total in ₦, each token, the change since yesterday; spam and dead tokens left out                                     |
 | **Scam check**      | A token address or name from a group                             | 🟢 / 🟡 / 🔴 with plain reasons: who can print or freeze the coin, pool money, top holders, age, sell pressure        |
 | **Safe swaps**      | "Swap ₦500 of SOL to USDC"                                       | A one-time link: a naira summary and a price check, then **you** approve in Phantom; "Done ✅" with a Solscan receipt |
-| **Price alerts**    | "Tell me when SOL reach ₦300k"                                   | One WhatsApp message when it happens (even after 24h, using an approved template)                                     |
-| **Voice notes**     | A voice note in Pidgin, English or Yorùbá                        | The same answers, understood from speech, with a voice reply                                                          |
+| **Price alerts**    | "Tell me when SOL reach ₦300k"                                   | One message when it happens (on WhatsApp even after 24h, using an approved template)                                  |
+| **Voice notes**     | A voice note in Pidgin, English or Yorùbá                        | The same answers, understood from speech, replied in text                                                             |
+| **Telegram**        | A message to Sabi's Telegram bot                                 | The same Sabi in a private Telegram chat: prices, scam checks, wallets, swaps, alerts, voice notes                    |
 | **Web chat**        | [`/try`](https://sabi.gift-card-balance-checker.workers.dev/try) | The same brain and tools in the browser, light or dark                                                                |
 | **Delete my data**  | "delete my data", then "YES DELETE"                              | Everything Sabi stored about you is deleted                                                                           |
 
@@ -217,14 +221,14 @@ The rest of this README is for builders and judges who want to see how Sabi work
 
 ```mermaid
 flowchart LR
-  U["👤 User<br/>WhatsApp or /try"] -->|text or voice note| W["Cloudflare Worker<br/>(Hono)"]
+  U["👤 User<br/>WhatsApp, Telegram or /try"] -->|text or voice note| W["Cloudflare Worker<br/>(Hono)"]
   W -->|webhook acked fast| Q["Queue"]
   Q --> B["Claude brain<br/>+ tools"]
   W -->|"/try web chat"| B
   B -->|prices, pools, holders, wallets| CG["CoinGecko API<br/>(incl. GeckoTerminal onchain)"]
   B -->|mint and freeze authority, balances| H["Helius<br/>Solana RPC"]
   B -->|swap quotes| J["Jupiter"]
-  B -->|speech ↔ text| S["Speko"]
+  B -->|speech to text| S["Speko"]
   B --> D[("D1<br/>users, messages, wallets,<br/>links, alerts, feedback")]
   B -->|one-time link| P["Approve page /a/:token<br/>opens in Phantom"]
   P -->|"user signs in Phantom"| SOL["Solana"]
@@ -234,6 +238,10 @@ flowchart LR
 - **WhatsApp Cloud API** sends messages to a webhook. The Worker checks Meta's signature, answers
   within milliseconds and puts the message on a **Cloudflare Queue**, so slow work never makes
   WhatsApp retry.
+- **Telegram** (Bot API) works the same way: its webhook checks Telegram's secret header, saves the
+  message and queues it. One chat-client interface (`src/channels/`) lets the same brain, tools,
+  limits and safety checks answer on WhatsApp or Telegram. Only private chats with the bot are
+  answered.
 - **The brain** is Claude (Anthropic) with tools. Claude understands the question and writes the
   reply in the user's language, but **all numbers and verdicts are computed in code** and handed
   to Claude pre-formatted, so it only copies them.
@@ -323,12 +331,13 @@ http://localhost:8787/health (`{"ok":true}`).
 | `ANTHROPIC_API_KEY`                                              | Chat replies (without it Sabi answers with a polite fallback) |
 | `COINGECKO_API_KEY`                                              | Prices, wallet values and scam checks                         |
 | `HELIUS_API_KEY`                                                 | Onchain checks, balances, swap confirmation                   |
-| `SPEKO_API_KEY`                                                  | Voice notes (speech to text and voice replies)                |
+| `SPEKO_API_KEY`                                                  | Voice notes (speech to text)                                  |
 | `JUPITER_API_KEY`                                                | Optional: higher swap-quote limits                            |
 | `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Only for the WhatsApp channel                                 |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`                  | Only for the Telegram channel                                 |
 
-Non-secret settings (database name, WhatsApp IDs, `SWAP_MODE` = `practice` or `live`, limits)
-are in [`wrangler.jsonc`](wrangler.jsonc).
+Non-secret settings (database name, WhatsApp IDs, the Telegram bot username, `SWAP_MODE` =
+`practice` or `live`, limits) are in [`wrangler.jsonc`](wrangler.jsonc).
 
 **Checks** (run before every commit; CI runs them too):
 
@@ -346,8 +355,9 @@ migrations with `--remote`, add the keys with `wrangler secret put <NAME>` (or
 `https://<your-worker>/webhooks/whatsapp`.
 
 **Admin scripts** (need the Worker's `ADMIN_TOKEN` secret): `npm run eval:brain` (the brain
-eval, 43 cases), `npm run stats` (usage counts), `npm run report -- --since 2026-12-10`
-(testing report with feedback), and `npm run smoke:*` live checks.
+eval, 44 cases), `npm run stats` (usage counts), `npm run report -- --since 2026-12-10`
+(testing report with feedback), `npm run telegram:setup` / `telegram:status` (point the Telegram
+bot at the Worker, check its webhook) and `npm run smoke:*` live checks.
 
 ## Project layout
 
@@ -355,19 +365,22 @@ eval, 43 cases), `npm run stats` (usage counts), `npm run report -- --since 2026
 src/
   index.ts        routes, queue consumer and cron
   whatsapp/       webhook (signature check, fast ack)
+  telegram/       Telegram update parsing and HTML formatting
+  channels/       the chat-client interface shared by WhatsApp and Telegram
   queue/          message processing (dedupe, limits, seed-phrase guard, delete-my-data)
   brain/          Claude prompt, tools, language detection, eval checks
-  clients/        CoinGecko, Helius, Jupiter, Speko, WhatsApp
+  clients/        CoinGecko, Helius, Jupiter, Speko, WhatsApp, Telegram
   safety/         scam-check rules and the swap price guard
   tools/          wallet portfolio in naira
   swap/           prepare, build and confirm swaps (practice and live)
   actions/        one-time links: connect and swap
   alerts/         price alerts and the cron check
-  voice/          voice notes in and out
-  routes/         pages and APIs: /, /try, /a/:token, /privacy, /feedback, /admin
+  voice/          voice notes to text
+  routes/         pages and APIs: /, /try, /a/:token, /privacy, /feedback, /admin,
+                  /webhooks/telegram
 web/              the pages (HTML) and their fonts and images
 migrations/       D1 database schema
-test/             385 tests
+test/             423 tests
 SABI_PLAN.md      the full build plan
 ```
 

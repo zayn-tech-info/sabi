@@ -7,12 +7,15 @@ track). Deadline: **15 Dec 2026, 23:59 UTC**. Target: submit on **14 Dec**.
 - Live app: https://sabi.gift-card-balance-checker.workers.dev
 - Web chat (no WhatsApp needed): https://sabi.gift-card-balance-checker.workers.dev/try
 - WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
+- Telegram: https://t.me/<bot>?start=hi (fill in once the bot exists)
 - Repo: https://github.com/zayn-tech-info/sabi
 
 ## Where things stand (7 Dec 2026)
 
 - **Built and live:**
   - WhatsApp and the `/try` web chat;
+  - Telegram (code done in #46–#48; live once the bot token is in Cloudflare and
+    `npm run telegram:setup` has run);
   - prices in naira;
   - scam checks;
   - wallet worth;
@@ -95,7 +98,7 @@ Sabi
 
 ### One-liner
 
-The crypto friend wey sabi your language: a WhatsApp assistant that helps Nigerians new to crypto see
+The crypto friend wey sabi your language: a WhatsApp and Telegram assistant that helps Nigerians new to crypto see
 their wallet in naira, spot scams before they buy, and swap safely, in Pidgin, English or Yorùbá, by
 text or voice note.
 
@@ -106,8 +109,8 @@ My friend Dolapo wanted to understand crypto. Her friends talk about it all the 
 explained. She asked me, I was too busy to answer well, and she gave up. Many Nigerians are in the same
 place: they learn crypto in WhatsApp groups, right next to scams.
 
-Sabi is the friend she needed. It lives on WhatsApp, and there's also a web chat for anyone without
-WhatsApp. You send a text or a voice note in Pidgin, English or Yorùbá, and Sabi:
+Sabi is the friend she needed. It lives on WhatsApp and Telegram, and there's also a web chat for
+anyone without either. You send a text or a voice note in Pidgin, English or Yorùbá, and Sabi:
 
 - tells you any coin's price, and your whole Solana wallet's value, **in naira**;
 - checks a token or a forwarded "investment" message and gives 🟢/🟡/🔴 with plain reasons (mint and
@@ -143,7 +146,7 @@ ends with "Data by CoinGecko".
   verifies the Ed25519 signature, so no key is ever shared.
 - **Swaps the user signs:** Jupiter quotes and orders, a server-side price guard against the CoinGecko
   price (✅ up to 1.5%, ⚠️ 1.5–5%, ⛔ over 5%), and one-time approve links that open in Phantom. The
-  signer must be the linked wallet. Confirmation goes back to WhatsApp with a Solscan receipt.
+  signer must be the linked wallet. Confirmation goes back to the chat with a Solscan receipt.
 - **Onchain checks with Helius:** the token's mint account (`getAccountInfo`) is cross-checked against
   CoinGecko's mint and freeze authority data; also wallet balances and transaction confirmation.
 - **Practice mode on devnet:** testers can try the full approve flow with free test SOL. Sabi reads the
@@ -154,6 +157,7 @@ ends with "Data by CoinGecko".
 - Live app: https://sabi.gift-card-balance-checker.workers.dev
 - Try in browser: https://sabi.gift-card-balance-checker.workers.dev/try
 - WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
+- Telegram: https://t.me/<bot>?start=hi
 - Repo: https://github.com/zayn-tech-info/sabi
 - Demo video: (add after upload)
 
@@ -162,7 +166,7 @@ ends with "Data by CoinGecko".
 ```text
 My friend Dolapo wanted to understand crypto. Her group chat was all "ape in", "100x", "I got rugged", and nobody explained anything. I was too busy to help, so she gave up.
 
-So I built Sabi 🇳🇬: a WhatsApp friend that speaks Pidgin, English & Yorùbá.
+So I built Sabi 🇳🇬: a WhatsApp & Telegram friend that speaks Pidgin, English & Yorùbá.
 
 ✅ Wallet worth in naira
 🔴 Scam checks before you buy
