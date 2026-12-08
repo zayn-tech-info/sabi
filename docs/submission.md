@@ -7,15 +7,14 @@ track). Deadline: **15 Dec 2026, 23:59 UTC**. Target: submit on **14 Dec**.
 - Live app: https://sabi.gift-card-balance-checker.workers.dev
 - Web chat (no WhatsApp needed): https://sabi.gift-card-balance-checker.workers.dev/try
 - WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
-- Telegram: https://t.me/<bot>?start=hi (fill in once the bot exists)
+- Telegram: https://t.me/sabitgai_bot?start=hi
 - Repo: https://github.com/zayn-tech-info/sabi
 
 ## Where things stand (7 Dec 2026)
 
 - **Built and live:**
   - WhatsApp and the `/try` web chat;
-  - Telegram (code done in #46–#48; live once the bot token is in Cloudflare and
-    `npm run telegram:setup` has run);
+  - Telegram (@sabitgai_bot);
   - prices in naira;
   - scam checks;
   - wallet worth;
@@ -157,7 +156,7 @@ ends with "Data by CoinGecko".
 - Live app: https://sabi.gift-card-balance-checker.workers.dev
 - Try in browser: https://sabi.gift-card-balance-checker.workers.dev/try
 - WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
-- Telegram: https://t.me/<bot>?start=hi
+- Telegram: https://t.me/sabitgai_bot?start=hi
 - Repo: https://github.com/zayn-tech-info/sabi
 - Demo video: (add after upload)
 

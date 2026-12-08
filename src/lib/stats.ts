@@ -9,6 +9,7 @@ export interface Stats {
     total: number;
     whatsapp: number;
     telegram: number;
+    telegramGroups: number;
     web: number;
     active24h: number;
     active7d: number;
@@ -45,7 +46,8 @@ export async function collectStats(db: D1Database, now = Date.now()): Promise<St
     await db.batch<Row>([
       db
         .prepare(
-          `SELECT COUNT(*) AS total, SUM(wa_id IS NOT NULL) AS whatsapp, SUM(tg_id IS NOT NULL) AS telegram,
+          `SELECT COUNT(*) AS total, SUM(wa_id IS NOT NULL) AS whatsapp, SUM(tg_id IS NOT NULL AND is_group = 0) AS telegram,
+                SUM(is_group = 1) AS groups,
                 SUM(wa_id IS NULL AND tg_id IS NULL) AS web,
                 SUM(last_seen_at >= ?1) AS active24h, SUM(last_seen_at >= ?2) AS active7d
          FROM users`,
@@ -115,6 +117,8 @@ export async function collectStats(db: D1Database, now = Date.now()): Promise<St
       total: n(u.total),
       whatsapp: n(u.whatsapp),
       telegram: n(u.telegram),
+      /** Telegram groups Sabi is in (counted in total, not as people). */
+      telegramGroups: n(u.groups),
       web: n(u.web),
       active24h: n(u.active24h),
       active7d: n(u.active7d),
@@ -164,7 +168,14 @@ function nest(rows: Row[], outer: string, inner: string): Record<string, Record<
 /** Numbers for one period, e.g. the testing round: `GET /admin/stats?since=2026-12-10`. */
 export interface PeriodStats {
   since: string;
-  users: { new: number; newWhatsapp: number; newTelegram: number; newWeb: number; active: number };
+  users: {
+    new: number;
+    newWhatsapp: number;
+    newTelegram: number;
+    newTelegramGroups: number;
+    newWeb: number;
+    active: number;
+  };
   messages: { in: number; out: number; voice: number; voiceShare: number };
   tools: Record<string, number>;
   wallets: number;
@@ -178,7 +189,8 @@ export async function collectPeriod(db: D1Database, since: number): Promise<Peri
     db
       .prepare(
         `SELECT SUM(created_at >= ?1) AS new, SUM(created_at >= ?1 AND wa_id IS NOT NULL) AS wa,
-                SUM(created_at >= ?1 AND tg_id IS NOT NULL) AS tg,
+                SUM(created_at >= ?1 AND tg_id IS NOT NULL AND is_group = 0) AS tg,
+                SUM(created_at >= ?1 AND is_group = 1) AS groups,
                 SUM(created_at >= ?1 AND wa_id IS NULL AND tg_id IS NULL) AS web,
                 SUM(last_seen_at >= ?1) AS active
          FROM users`,
@@ -233,6 +245,7 @@ export async function collectPeriod(db: D1Database, since: number): Promise<Peri
       new: n(u.new),
       newWhatsapp: n(u.wa),
       newTelegram: n(u.tg),
+      newTelegramGroups: n(u.groups),
       newWeb: n(u.web),
       active: n(u.active),
     },

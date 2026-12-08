@@ -5,11 +5,19 @@
 /** The chat apps Sabi answers on. The web chat (/try) has its own route and is not listed. */
 export type Channel = "whatsapp" | "telegram";
 
+/** Telegram groups: answer as a reply to the asker's message, in the same forum topic. */
+export interface SendOptions {
+  /** The message to reply to ("tg:<chat>:<message>"). */
+  replyTo?: string;
+  /** Forum topic id. */
+  threadId?: string;
+}
+
 export interface ChatClient {
   /** Sends a text message. `to` is the user's id on that channel. Returns the new message id. */
-  sendText(to: string, body: string): Promise<string>;
+  sendText(to: string, body: string, opts?: SendOptions): Promise<string>;
   /** Shows the user Sabi is on it (WhatsApp: blue ticks and "typing…"; Telegram: "typing…"). */
-  markRead(messageId: string): Promise<void>;
+  markRead(messageId: string, opts?: SendOptions): Promise<void>;
   /** Downloads an attachment (a voice note) by the id the channel gave it. */
   downloadMedia(mediaId: string): Promise<{ data: ArrayBuffer; mimeType: string }>;
 }

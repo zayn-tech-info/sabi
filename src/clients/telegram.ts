@@ -1,4 +1,4 @@
-import type { ChatClient } from "../channels/types";
+import type { ChatClient, SendOptions } from "../channels/types";
 import { ConfigError } from "../lib/config";
 import { log } from "../lib/logger";
 import { splitForTelegram, toTelegramHtml } from "../telegram/format";
@@ -65,13 +65,29 @@ export class TelegramClient implements ChatClient {
   constructor(private readonly cfg: TelegramConfig) {}
 
   /** Sends Sabi's reply, split if long. Returns the id of the last message sent. */
-  async sendText(to: string, body: string): Promise<string> {
+  async sendText(to: string, body: string, opts: SendOptions = {}): Promise<string> {
     let lastId = "";
+    const replyTo = opts.replyTo ? parseTelegramMessageId(opts.replyTo) : null;
+    let first = true;
     for (const chunk of splitForTelegram(body)) {
+      // Only the first part replies to the asker's message; every part stays in the same topic.
+      const where = {
+        chat_id: to,
+        ...(opts.threadId ? { message_thread_id: Number(opts.threadId) } : {}),
+        ...(first && replyTo && replyTo.chatId === to
+          ? {
+              reply_parameters: {
+                message_id: Number(replyTo.messageId),
+                allow_sending_without_reply: true,
+              },
+            }
+          : {}),
+      };
+      first = false;
       let sent: { message_id: number };
       try {
         sent = await this.call<{ message_id: number }>("sendMessage", {
-          chat_id: to,
+          ...where,
           text: toTelegramHtml(chunk),
           parse_mode: "HTML",
           link_preview_options: { is_disabled: true },
@@ -83,7 +99,7 @@ export class TelegramClient implements ChatClient {
         }
         log.warn("tg_html_rejected");
         sent = await this.call<{ message_id: number }>("sendMessage", {
-          chat_id: to,
+          ...where,
           text: chunk,
           link_preview_options: { is_disabled: true },
         });
@@ -94,10 +110,14 @@ export class TelegramClient implements ChatClient {
   }
 
   /** Shows "typing…" in the chat (Telegram has no read receipts for bots). */
-  async markRead(messageId: string): Promise<void> {
+  async markRead(messageId: string, opts: SendOptions = {}): Promise<void> {
     const ids = parseTelegramMessageId(messageId);
     if (!ids) return;
-    await this.call("sendChatAction", { chat_id: ids.chatId, action: "typing" });
+    await this.call("sendChatAction", {
+      chat_id: ids.chatId,
+      action: "typing",
+      ...(opts.threadId ? { message_thread_id: Number(opts.threadId) } : {}),
+    });
   }
 
   /** Downloads a file (a voice note) by its file_id. */
@@ -120,15 +140,30 @@ export class TelegramClient implements ChatClient {
     return { data, mimeType: mimeFromPath(file.file_path) };
   }
 
-  getMe(): Promise<{ id: number; username?: string; first_name: string }> {
+  /** The bot's own info (BotFullInfo since Bot API 10.5). */
+  getMe(): Promise<{
+    id: number;
+    username?: string;
+    first_name: string;
+    can_read_all_group_messages?: boolean;
+  }> {
     return this.call("getMe", {});
+  }
+
+  /**
+   * Group Privacy off, so Sabi gets "@sabi" on a reply to someone else's message (with privacy on,
+   * Telegram only sends commands and replies to the bot). Sabi still drops every group message
+   * that isn't addressed to it before storing or reading anything.
+   */
+  readAllGroupMessages(): Promise<boolean> {
+    return this.call("setMySettings", { can_read_all_group_messages: true });
   }
 
   setWebhook(url: string, secretToken: string): Promise<boolean> {
     return this.call("setWebhook", {
       url,
       secret_token: secretToken,
-      allowed_updates: ["message"],
+      allowed_updates: ["message", "my_chat_member"],
       max_connections: 40,
     });
   }

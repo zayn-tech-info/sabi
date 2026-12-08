@@ -1,8 +1,7 @@
 # Sabi tester guide (ISSUE-16)
 
-Forward this to each tester on WhatsApp or Telegram. Replace `<bot>` with the Telegram bot's
-username once it exists (or delete that line). Copy the text inside a grey box: Pidgin, English, or
-both. WhatsApp shows the words between `*stars*` in bold.
+Forward this to each tester on WhatsApp or Telegram. Copy the text inside a grey box: Pidgin,
+English, or both. WhatsApp shows the words between `*stars*` in bold.
 
 **Pidgin** 🇳🇬
 
@@ -10,7 +9,8 @@ both. WhatsApp shows the words between `*stars*` in bold.
 How far! Abeg help me test *Sabi*, the crypto friend wey sabi your language. You fit ask am about coin price for naira, check if token na scam, or see wetin your wallet worth. E dey answer for Pidgin, English or Yorùbá, and e understand voice note too.
 
 👉 Chat Sabi for WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
-👉 Or for Telegram: https://t.me/<bot>?start=hi
+👉 Or for Telegram: https://t.me/sabitgai_bot?start=hi
+👉 Add am to your Telegram group: https://t.me/sabitgai_bot?startgroup=true (then reply any message with @sabitgai_bot)
 👉 No WhatsApp? Use am for browser: https://sabi.gift-card-balance-checker.workers.dev/try
 
 Try these 4 things:
@@ -34,7 +34,8 @@ Thank you! 🙏
 Hi! Please help me test *Sabi*, a crypto friend that speaks your language. You can ask it for coin prices in naira, check if a token is a scam, or see what your wallet is worth. It answers in Pidgin, English or Yorùbá, and understands voice notes.
 
 👉 Chat with Sabi on WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
-👉 Or on Telegram: https://t.me/<bot>?start=hi
+👉 Or on Telegram: https://t.me/sabitgai_bot?start=hi
+👉 Add it to your Telegram group: https://t.me/sabitgai_bot?startgroup=true (then reply to any message with @sabitgai_bot)
 👉 No WhatsApp? Use it in your browser: https://sabi.gift-card-balance-checker.workers.dev/try
 
 Try these 4 things:

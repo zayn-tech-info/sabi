@@ -24,6 +24,12 @@ export function telegramLink(env: { TELEGRAM_BOT_USERNAME?: string }): string | 
   return /^[A-Za-z0-9_]{5,32}$/.test(name) ? `https://t.me/${name}?start=hi` : null;
 }
 
+/** https://t.me/<bot>?startgroup=true (Telegram asks which group to add Sabi to), or null. */
+export function telegramGroupLink(env: { TELEGRAM_BOT_USERNAME?: string }): string | null {
+  const link = telegramLink(env);
+  return link ? link.replace("?start=hi", "?startgroup=true") : null;
+}
+
 /** Keeps or removes the <!--tg-->…<!--/tg--> blocks (the Telegram buttons). */
 export function telegramBlocks(html: string, show: boolean): string {
   return html.replace(/<!--tg-->([\s\S]*?)<!--\/tg-->\n?/g, (_m, inner: string) =>
@@ -40,6 +46,7 @@ export function serveLanding(c: Ctx): Response {
   const html = fill(telegramBlocks(landingPage, tg !== null), {
     WHATSAPP_LINK: whatsappLink(c.env),
     TELEGRAM_LINK: tg ?? "",
+    TELEGRAM_GROUP_LINK: telegramGroupLink(c.env) ?? "",
     CHANNELS: tg ? "WhatsApp or Telegram" : "WhatsApp",
     ATTRIBUTION: attributionHtml(),
   });

@@ -1,13 +1,23 @@
 import { asLanguage, respond, type RespondArgs } from "../brain/respond";
 import { FALLBACK_REPLY, type Language } from "../brain/prompt";
-import { channelErrorInfo, type Channel, type ChatClient } from "../channels/types";
+import {
+  channelErrorInfo,
+  type Channel,
+  type ChatClient,
+  type SendOptions,
+} from "../channels/types";
 import { TelegramClient, telegramConfigFromEnv } from "../clients/telegram";
 import { WhatsAppClient, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { ConfigError, getConfig } from "../lib/config";
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
-import { DELETE_REQUESTED_EVENT, handleDeleteCommand } from "../privacy/deleteData";
+import {
+  DELETE_REQUESTED_EVENT,
+  handleDeleteCommand,
+  isDeleteConfirm,
+  isDeleteRequest,
+} from "../privacy/deleteData";
 import { secretWarning, slowDownReply, unsupportedReply } from "../lib/replies";
 import { containsSecret, redactSecrets } from "../lib/secrets";
 import { NOT_HEARD_REPLY, VoiceError, transcribeVoiceNote } from "../voice/transcribe";
@@ -190,14 +200,30 @@ async function rateDecision(
     rateLimit.messages,
     rateLimit.windowMs,
   );
-  const decision: RateDecision = rl.allowed ? "allowed" : rl.justExceeded ? "notice" : "blocked";
+  // In a group the limit above is shared by everyone; one person also gets their own, smaller one.
+  const person =
+    job.group && job.senderId
+      ? await checkRateLimit(env.DB, `tg:p:${job.senderId}`, GROUP_PERSON_LIMIT, rateLimit.windowMs)
+      : null;
+  const decision: RateDecision =
+    rl.allowed && (person?.allowed ?? true)
+      ? "allowed"
+      : rl.justExceeded || person?.justExceeded
+        ? "notice"
+        : "blocked";
   await env.DB.prepare(
     "UPDATE messages SET rate_decision = ? WHERE wa_message_id = ? AND rate_decision IS NULL",
   )
     .bind(decision, job.waMessageId)
     .run();
-  if (!rl.allowed) log.warn("rate_limited", { count: rl.count });
-  return { decision, retryAfterMs: rl.retryAfterMs };
+  if (decision !== "allowed") log.warn("rate_limited", { count: rl.count, group: !!job.group });
+  return {
+    decision,
+    retryAfterMs: Math.max(
+      rl.allowed ? 0 : rl.retryAfterMs,
+      person && !person.allowed ? person.retryAfterMs : 0,
+    ),
+  };
 }
 
 interface HandleMeta {
@@ -218,7 +244,7 @@ async function processInbound(
   if (decision === "blocked") return;
 
   // Blue ticks + "typing…" while Sabi thinks. Not critical: if it fails, the reply still goes out.
-  const markRead = client.markRead(job.waMessageId).catch((err: unknown) => {
+  const markRead = client.markRead(job.waMessageId, sendOptions(job)).catch((err: unknown) => {
     log.warn("wa_mark_read_failed", {
       channel: jobChannel(job),
       status: channelErrorInfo(err).status,
@@ -262,15 +288,51 @@ async function processInbound(
       return;
     }
     // Stored as the message text, so the voice note is part of the conversation history.
-    await saveTranscript(env, job, text);
+    await saveTranscript(env, job, job.group ? `${job.senderName ?? "Someone"}: ${text}` : text);
   }
-  if (!text) {
+
+  // Telegram: the message this one replies to. A voice note there is transcribed too, so tagging
+  // Sabi on someone's voice note works.
+  let quoted = job.quoted;
+  if (quoted?.kind === "audio" && quoted.mediaId) {
+    try {
+      const t = await transcribeVoiceNote(env, client, {
+        ...job,
+        kind: "audio",
+        mediaId: quoted.mediaId,
+        ...(quoted.mimeType ? { mimeType: quoted.mimeType } : {}),
+      });
+      if (containsSecret(t.text)) {
+        await reply(job, env, client, markRead, secretWarning(lang), "secret_warning_sent", {
+          quotedVoice: true,
+        });
+        return;
+      }
+      quoted = { ...quoted, text: t.text };
+    } catch (err) {
+      const reason = err instanceof VoiceError ? err.reason : "error";
+      log.warn("voice_stt_failed", { reason, quoted: true });
+      await reply(job, env, client, markRead, NOT_HEARD_REPLY[lang], "voice_stt_failed", {
+        reason,
+        quoted: true,
+      });
+      return;
+    }
+  }
+  // In a group, "@sabi" on someone's message is a full request even with no words of its own.
+  if (!text && quoted && quoted.kind !== "other") text = "";
+  else if (!text) {
     await reply(job, env, client, markRead, unsupportedReply(lang), "unsupported_message");
     return;
   }
 
   // "delete my data" / "YES DELETE": handled here, never by Claude (works for voice notes too).
+  // In a group it would delete the group's conversation for everyone: point to the private chat.
   const channel = jobChannel(job);
+  if (job.group && (isDeleteRequest(text) || isDeleteConfirm(text))) {
+    await reply(job, env, client, markRead, GROUP_DELETE_REPLY[lang], "group_delete_redirect");
+    return;
+  }
   const del = await handleDeleteCommand(env.DB, job.userId, text, lang, channel);
   if (del?.step === "deleted") {
     // The user and this message row are gone: send the goodbye, store nothing.
@@ -293,6 +355,8 @@ async function processInbound(
       ...(voice ? { voice: true } : {}),
       ...(job.forwarded ? { forwarded: true } : {}),
       ...(channel !== "whatsapp" ? { channel } : {}),
+      ...(job.group ? { group: { senderName: job.senderName ?? null } } : {}),
+      ...(quoted ? { quoted } : {}),
     });
   } catch (err) {
     // The brain itself broke (missing key, D1 error…). Never leave the user without a reply, and
@@ -314,8 +378,25 @@ async function processInbound(
     ...(voice ? { voice: true, sttMs: voice.sttMs, stt: voice.stt } : {}),
     ...(job.forwarded ? { forwarded: true } : {}),
     ...(channel !== "whatsapp" ? { channel } : {}),
+    ...(job.group ? { group: true } : {}),
+    ...(quoted ? { quoted: quoted.kind } : {}),
   });
 }
+
+/** Telegram: answer as a reply to the asker's message, in the same forum topic. */
+function sendOptions(job: InboundJob): SendOptions {
+  if (jobChannel(job) !== "telegram") return {};
+  return { replyTo: job.waMessageId, ...(job.threadId ? { threadId: job.threadId } : {}) };
+}
+
+/** How many messages one person may send Sabi in a group per rate-limit window. */
+const GROUP_PERSON_LIMIT = 6;
+
+const GROUP_DELETE_REPLY: Record<Language, string> = {
+  pcm: "To delete your data, abeg send *delete my data* to me for private chat, no be here 🙏",
+  en: "To delete your data, please send *delete my data* to me in a private chat, not here 🙏",
+  yo: "Láti pa data yín rẹ́, ẹ jọ̀ọ́ ẹ fi *delete my data* ránṣẹ́ sí mi ní ìkọ̀kọ̀, kì í ṣe ibí 🙏",
+};
 
 async function savedLanguage(env: Env, userId: string): Promise<Language | null> {
   const row = await env.DB.prepare("SELECT language FROM users WHERE id = ?")
@@ -341,7 +422,7 @@ async function reply(
 ): Promise<void> {
   // In case Claude ever echoes a seed phrase or private key: it is never sent or stored.
   const safe = redactSecrets(text);
-  const [outId] = await Promise.all([client.sendText(job.waId, safe), markRead]);
+  const [outId] = await Promise.all([client.sendText(job.waId, safe, sendOptions(job)), markRead]);
   // Marked done together with storing the reply, so a later delivery never answers it again.
   try {
     await env.DB.batch([
@@ -370,7 +451,7 @@ async function sendOnly(
   text: string,
 ): Promise<void> {
   try {
-    await Promise.all([client.sendText(job.waId, text), markRead]);
+    await Promise.all([client.sendText(job.waId, text, sendOptions(job)), markRead]);
   } catch (err) {
     // The data is already deleted; a retry would find nothing to answer.
     log.warn("delete_goodbye_failed", { status: channelErrorInfo(err).status });

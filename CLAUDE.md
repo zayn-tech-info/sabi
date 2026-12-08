@@ -30,13 +30,13 @@
   (umask 077), `wrangler secret put ADMIN_TOKEN < file`, then `ADMIN_TOKEN="$(cat file)" npm run smoke:helius`.
 - **Claude brain** (`src/brain/`): main model `claude-sonnet-5-5`, language detection and eval judge
   `claude-haiku-5-5` (plan Section 5.1). `ANTHROPIC_API_KEY` lives only in Cloudflare, so the eval runs
-  through the Worker: `ADMIN_TOKEN=... npm run eval:brain` (`POST /admin/brain`, 44 cases, costs cents).
+  through the Worker: `ADMIN_TOKEN=... npm run eval:brain` (`POST /admin/brain`, 50 cases, costs cents).
   It must pass before merging brain or prompt changes.
 - **WhatsApp:** Graph API `v27.0` (newest working on 2026-12-03). Webhook `/webhooks/whatsapp`;
   the `WHATSAPP_VERIFY_TOKEN` value is never posted on GitHub (public repo).
 - **npm quirk:** some installs hit an npm bug (`reading 'edgesOut'`); `--legacy-peer-deps` works.
 
-- **Telegram** (#46–#48): Bot API, private chats only. Webhook `/webhooks/telegram`, locked by the
+- **Telegram** (#46–#48, groups #52): Bot API, private chats and groups. Webhook `/webhooks/telegram`, locked by the
   `TELEGRAM_WEBHOOK_SECRET` secret (header `X-Telegram-Bot-Api-Secret-Token`; 404 if unset). The bot
   token `TELEGRAM_BOT_TOKEN` is a Worker-only secret (it goes in the URL path). After it is set, run
   `ADMIN_TOKEN=... npm run telegram:setup` once (calls `setWebhook`); `npm run telegram:status` shows
@@ -44,6 +44,11 @@
   `tg:<chat>:<message>` in `messages.wa_message_id`, and `InboundJob.waId` holds the chat id.
   `TELEGRAM_BOT_USERNAME` (wrangler var, no "@") turns on the t.me buttons on `/` and `/try`.
   Never log chat ids. Sabi replies in text only (voice notes in, text out) on every channel.
+  Groups: Group Privacy is off (`setMySettings`, done by `telegram:setup`) so "@bot" on a reply to
+  someone else reaches Sabi; `src/telegram/parse.ts` drops every group message not addressed to the
+  bot before any DB write. A group is one `users` row (`is_group = 1`, negative `tg_id`); stored
+  texts are "Name: …". Personal tools (wallet, swaps, alerts) are off in groups. Removing the bot
+  deletes the group row.
 
 ## Current status (handoff, 7 Dec 2026)
 

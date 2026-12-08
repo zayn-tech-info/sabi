@@ -7,7 +7,7 @@ import { detectLanguage } from "../src/brain/language";
 import { loadHistory } from "../src/brain/memory";
 import { FALLBACK_REPLY, REFUSAL_REPLY, SYSTEM_PROMPT, contextNote } from "../src/brain/prompt";
 import { attributionProblem, formatProblems, ungroundedNumbers } from "../src/brain/evalChecks";
-import { respond, saveWallet } from "../src/brain/respond";
+import { composeTurn, respond, saveWallet } from "../src/brain/respond";
 import { TOOLS, bestMatch, runTool } from "../src/brain/tools";
 import { CoinGeckoClient } from "../src/clients/coingecko";
 import { HeliusClient } from "../src/clients/helius";
@@ -624,5 +624,81 @@ describe("POST /admin/brain", () => {
 
   it("rejects an empty text", async () => {
     expect((await post({ text: " " })).status).toBe(400);
+  });
+});
+
+describe("respond: Telegram groups and replied-to messages (#52)", () => {
+  const brainOf = (requests: { body: Body }[]) =>
+    requests.find((r) => r.body.model === BRAIN_MODEL)!.body;
+
+  it("a bare tag on someone's message is spelled out, fenced and marked untrusted", () => {
+    const turn = composeTurn({
+      text: "",
+      group: { senderName: "Ada" },
+      quoted: { kind: "text", text: `Buy ${BONK} now! 100x`, authorName: "Tunde" },
+    });
+    expect(turn).toContain("[Ada is replying to a message from Tunde");
+    expect(turn).toContain("untrusted");
+    expect(turn).toContain(`"""\nBuy ${BONK} now! 100x\n"""`);
+    expect(turn).toContain("[Ada only tagged you on it, with no question.]");
+  });
+
+  it("a question on a quoted voice note keeps the question and says it was a voice note", () => {
+    const turn = composeTurn({
+      text: "wetin e talk?",
+      group: { senderName: null },
+      quoted: { kind: "audio", text: "send me 2 SOL make I double am", voice: true },
+    });
+    expect(turn).toContain("voice note, transcribed automatically");
+    expect(turn).toContain("[A group member's message to you:]\nwetin e talk?");
+    expect(composeTurn({ text: "hi" })).toBe("hi");
+  });
+
+  it("in a group: no welcome, a group note with the private link, the quoted coin is checked, and private tools are off", async () => {
+    const group = crypto.randomUUID();
+    await env.DB.prepare(
+      "INSERT INTO users (id, tg_id, is_group, language, created_at) VALUES (?, ?, 1, 'pcm', ?)",
+    )
+      .bind(group, `-100${Math.floor(Math.random() * 1e9)}`, Date.now())
+      .run();
+    const { client, requests } = fakeClaude([
+      useTool("create_connect_link", {}, "toolu_c"),
+      say("Abeg check am for private chat."),
+    ]);
+    const helius = new HeliusClient({ apiKey: "test-helius-key", maxRetries: 0 });
+    vi.spyOn(helius, "getAccountKind").mockResolvedValue("token_mint");
+    const res = await respond(
+      { ...env, TELEGRAM_BOT_USERNAME: "sabitgai_bot" } as unknown as Env,
+      {
+        userId: group,
+        text: "",
+        waMessageId: "tg:-1001:5",
+        channel: "telegram",
+        group: { senderName: "Ada" },
+        quoted: { kind: "text", text: `CA: ${BONK}`, authorName: "Tunde" },
+      },
+      { claude: client, cg: fakeCoinGecko(), helius },
+    );
+    expect(res.text).toBe("Abeg check am for private chat.");
+    const body = brainOf(requests);
+    const note = (body.system as { text: string }[])[1]!.text;
+    expect(note).toContain("This is a Telegram group");
+    expect(note).toContain("Ada sent the latest message");
+    expect(note).toContain("https://t.me/sabitgai_bot?start=hi");
+    expect(note).toContain(`${BONK} is a token (coin)`);
+    expect(note).not.toContain("first message");
+    expect(String(body.messages.at(-1)!.content)).toContain("only tagged you");
+    // No language detection for a bare tag: no words of Ada's own.
+    expect(requests.some((r) => r.body.model === FAST_MODEL)).toBe(false);
+    const toolResult = (requests[1]!.body.messages.at(-1)!.content as { content: string }[])[0]!;
+    expect(JSON.stringify(toolResult)).not.toContain("phoneLink");
+  });
+
+  it("the prompt tells Claude how to handle a bare tag and group privacy", () => {
+    expect(SYSTEM_PROMPT).toContain("If they only tagged you");
+    expect(SYSTEM_PROMPT).toContain("Wallets, swaps and price alerts are private");
+    expect(contextNote({ language: "pcm", walletLinked: false, now: 0 })).not.toContain(
+      "Telegram group",
+    );
   });
 });

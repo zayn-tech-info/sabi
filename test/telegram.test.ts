@@ -113,6 +113,8 @@ describe("Telegram update parsing", () => {
     expect(parseTelegramUpdate(u)).toEqual({
       messageId: `tg:4242:${u.message.message_id}`,
       chatId: "4242",
+      chatType: "private",
+      senderId: expect.any(String),
       name: "Dolapo",
       kind: "text",
       text: "How much be SOL today?",
@@ -397,8 +399,13 @@ describe("admin Telegram setup", () => {
     expect(set.params).toMatchObject({
       url: new URL("/webhooks/telegram", env.PUBLIC_BASE_URL).toString(),
       secret_token: SECRET,
-      allowed_updates: ["message"],
+      allowed_updates: ["message", "my_chat_member"],
     });
+    // Group Privacy off, so "@sabi" on a reply to someone else's message reaches Sabi.
+    expect(calls.find((c) => c.method === "setMySettings")?.params).toEqual({
+      can_read_all_group_messages: true,
+    });
+    expect(body).toMatchObject({ privacy: "off" });
   });
 
   it("is locked without the admin token", async () => {
