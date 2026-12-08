@@ -1,10 +1,13 @@
-// Sends a WhatsApp message to a user outside a reply (after a link was used), in their language,
-// and stores it like any other outgoing message. A web chat user (no WhatsApp number) only gets
-// it stored: the /try page shows it. If WhatsApp refuses it (e.g. the user's last message is over
+// Sends a message to a user outside a reply (after a link was used), in their language, on the
+// app they use (WhatsApp or Telegram), and stores it like any other outgoing message. A web chat
+// user only gets it stored: the /try page shows it. If WhatsApp refuses it (e.g. the user's last message is over
 // 24 hours old), it is still stored, so Sabi's next reply knows about it. Never throws: the page
 // has already answered.
 import type { Language } from "../brain/prompt";
-import { WhatsAppClient, WhatsAppError, whatsAppConfigFromEnv } from "../clients/whatsapp";
+import type { ChatClient } from "../channels/types";
+import { channelErrorInfo } from "../channels/types";
+import { TelegramClient, telegramConfigFromEnv } from "../clients/telegram";
+import { WhatsAppClient, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { log } from "../lib/logger";
 import { redactSecrets } from "../lib/secrets";
 
@@ -13,25 +16,31 @@ export async function notifyUser(
   userId: string,
   text: (lang: Language) => string,
   client?: WhatsAppClient,
+  telegramClient?: ChatClient,
 ): Promise<void> {
   try {
-    const user = await env.DB.prepare("SELECT wa_id, language FROM users WHERE id = ?")
+    const user = await env.DB.prepare("SELECT wa_id, tg_id, language FROM users WHERE id = ?")
       .bind(userId)
-      .first<{ wa_id: string | null; language: string | null }>();
+      .first<{ wa_id: string | null; tg_id: string | null; language: string | null }>();
     if (!user) return;
     const lang = asLang(user.language) ?? asLang(String(env.DEFAULT_LANGUAGE)) ?? "pcm";
     const body = redactSecrets(text(lang));
     let outId: string | null = null;
-    if (user.wa_id) {
+    const to = user.wa_id ?? user.tg_id;
+    if (to) {
       try {
-        const wa = client ?? new WhatsAppClient(whatsAppConfigFromEnv(env));
-        outId = await wa.sendText(user.wa_id, body);
+        const chat: ChatClient = user.wa_id
+          ? (client ?? new WhatsAppClient(whatsAppConfigFromEnv(env)))
+          : (telegramClient ?? new TelegramClient(telegramConfigFromEnv(env)));
+        outId = await chat.sendText(to, body);
       } catch (err) {
-        if (err instanceof WhatsAppError && err.outsideWindow) log.warn("wa_outside_window");
+        const info = channelErrorInfo(err);
+        if (info.outsideWindow) log.warn("wa_outside_window");
         else
           log.warn("notify_send_failed", {
+            channel: user.wa_id ? "whatsapp" : "telegram",
             error: err instanceof Error ? err.name : "unknown",
-            status: err instanceof WhatsAppError ? err.status : undefined,
+            status: info.status,
           });
       }
     }

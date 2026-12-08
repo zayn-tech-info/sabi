@@ -62,7 +62,7 @@ out(`_Made ${stats.at.slice(0, 16).replace("T", " ")} UTC from the live Worker._
 out();
 out("## Usage");
 out(
-  `- **New users:** ${p.users.new} (WhatsApp ${p.users.newWhatsapp}, web ${p.users.newWeb}); active in the period: ${p.users.active}`,
+  `- **New users:** ${p.users.new} (WhatsApp ${p.users.newWhatsapp}, Telegram ${p.users.newTelegram}, web ${p.users.newWeb}); active in the period: ${p.users.active}`,
 );
 out(
   `- **Messages:** ${p.messages.in} in, ${p.messages.out} out; voice notes ${p.messages.voice} (${pct(p.messages.voiceShare)} of incoming)`,

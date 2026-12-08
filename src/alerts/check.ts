@@ -2,6 +2,8 @@
 // One batched CoinGecko call per kind of token, then every alert that crossed its target is
 // claimed (switched off) BEFORE it is sent, so it fires exactly once even if two runs overlap.
 import { coinGeckoFromEnv, type CoinGeckoClient } from "../clients/coingecko";
+import type { ChatClient } from "../channels/types";
+import { TelegramClient, telegramConfigFromEnv } from "../clients/telegram";
 import { WhatsAppClient, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { trackEvent } from "../lib/events";
 import { log } from "../lib/logger";
@@ -20,7 +22,12 @@ export interface CheckResult {
 
 export async function checkAlerts(
   env: Env,
-  deps: { cg?: CoinGeckoClient; client?: WhatsAppClient; now?: number } = {},
+  deps: {
+    cg?: CoinGeckoClient;
+    client?: WhatsAppClient;
+    telegram?: ChatClient;
+    now?: number;
+  } = {},
 ): Promise<CheckResult> {
   const now = deps.now ?? Date.now();
   const result: CheckResult = { checked: 0, fired: 0, expired: 0, via: {} };
@@ -56,6 +63,8 @@ export async function checkAlerts(
   );
   let client = deps.client;
   const getClient = () => (client ??= new WhatsAppClient(whatsAppConfigFromEnv(env)));
+  let telegram = deps.telegram;
+  const getTelegram = () => (telegram ??= new TelegramClient(telegramConfigFromEnv(env)));
 
   for (const a of alerts) {
     const price = prices.get(a.token_ref);
@@ -82,6 +91,7 @@ export async function checkAlerts(
         },
         getClient,
         now,
+        getTelegram,
       );
     } catch (err) {
       log.error("alert_send_error", { error: err instanceof Error ? err.name : "unknown" });

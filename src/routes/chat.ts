@@ -15,6 +15,7 @@ import { checkRateLimit } from "../lib/rateLimit";
 import { busyReply, secretWarning, slowDownReply } from "../lib/replies";
 import { containsSecret, redactSecrets } from "../lib/secrets";
 import { DELETE_REQUESTED_EVENT, handleDeleteCommand } from "../privacy/deleteData";
+import { withTelegram } from "./pages";
 import { PAGE_HEADERS } from "./actions";
 
 type Ctx = Context<{ Bindings: Env }>;
@@ -36,7 +37,7 @@ type Answer = (env: Env, args: RespondArgs) => Promise<{ text: string; language:
 
 /** GET /try — the chat page. */
 export function serveTryPage(c: Ctx): Response {
-  return c.html(tryPage, 200, PAGE_HEADERS);
+  return c.html(withTelegram(tryPage, c.env), 200, PAGE_HEADERS);
 }
 
 /** The chat API. `answer` and the limits are swappable for tests. */

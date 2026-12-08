@@ -1,8 +1,10 @@
 // Delivers a fired price alert. Inside the user's 24-hour WhatsApp window it is a normal message
 // in their language; outside it (or if WhatsApp says the window is closed) it is the approved
-// template. Web chat users only get it stored, and the /try page shows it. What was sent is
+// template. Telegram users always get a normal message (Telegram has no such window). Web chat
+// users only get it stored, and the /try page shows it. What was sent is
 // stored as an outgoing message, so the next reply knows about it.
 import type { Language } from "../brain/prompt";
+import type { ChatClient } from "../channels/types";
 import type { WhatsAppClient } from "../clients/whatsapp";
 import { WhatsAppError } from "../clients/whatsapp";
 import { withAttribution } from "../lib/attribution";
@@ -43,18 +45,34 @@ export async function sendAlert(
   a: FiredAlert,
   getClient: () => WhatsAppClient,
   now: number,
+  getTelegram?: () => ChatClient,
 ): Promise<SentVia> {
   const user = await env.DB.prepare(
-    `SELECT u.wa_id, u.language,
+    `SELECT u.wa_id, u.tg_id, u.language,
        (SELECT MAX(created_at) FROM messages m WHERE m.user_id = u.id AND m.direction = 'in') AS last_in
      FROM users u WHERE u.id = ?`,
   )
     .bind(a.userId)
-    .first<{ wa_id: string | null; language: string | null; last_in: number | null }>();
+    .first<{
+      wa_id: string | null;
+      tg_id: string | null;
+      language: string | null;
+      last_in: number | null;
+    }>();
   if (!user) return "failed";
   const lang = asLang(user.language) ?? asLang(env.DEFAULT_LANGUAGE) ?? "pcm";
   const text = alertText(lang, a);
 
+  if (!user.wa_id && user.tg_id && getTelegram) {
+    try {
+      const outId = await getTelegram().sendText(user.tg_id, text);
+      await store(env, a.userId, text, outId);
+      return "text";
+    } catch (err) {
+      log.warn("alert_send_failed", { channel: "telegram", status: statusOf(err) });
+      return "failed";
+    }
+  }
   if (!user.wa_id) {
     await store(env, a.userId, text, null);
     return "stored";
@@ -108,7 +126,7 @@ async function store(env: Env, userId: string, text: string, outId: string | nul
 }
 
 const codeOf = (err: unknown) => (err instanceof WhatsAppError ? err.code : undefined);
-const statusOf = (err: unknown) => (err instanceof WhatsAppError ? err.status : undefined);
+const statusOf = (err: unknown) => (err as { status?: number } | null)?.status;
 
 function asLang(v: string | null | undefined): Language | null {
   return v === "pcm" || v === "en" || v === "yo" ? v : null;
