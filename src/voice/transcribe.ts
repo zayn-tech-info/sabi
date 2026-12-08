@@ -1,9 +1,9 @@
-// Voice notes in (ISSUE-10): download the WhatsApp voice note and turn it into text with Speko.
+// Voice notes in (ISSUE-10): download the voice note (WhatsApp or Telegram) and turn it into text with Speko.
 // Sabi answers in text for now: Speko's spoken audio comes back in a format WhatsApp can't play
 // (raw PCM), and the mp3 voices (ElevenLabs) need a Speko top-up.
 import type { Language } from "../brain/prompt";
 import { SpekoError, spekoFromEnv } from "../clients/speko";
-import { WhatsAppError, type WhatsAppClient } from "../clients/whatsapp";
+import { channelErrorInfo, isChannelError, type ChatClient } from "../channels/types";
 import type { InboundJob } from "../queue/types";
 
 /** Words people say to Sabi that a speech model may not know (vocabulary hint). */
@@ -69,7 +69,7 @@ export const STT_ROUTES: { language: string; sttLanguage?: string }[] = [
 /** Downloads the voice note and transcribes it (falling back to the next route on failure). */
 export async function transcribeVoiceNote(
   env: Env,
-  client: WhatsAppClient,
+  client: ChatClient,
   job: InboundJob,
 ): Promise<VoiceTranscript> {
   if (!job.mediaId) throw new VoiceError("no_media");
@@ -78,10 +78,10 @@ export async function transcribeVoiceNote(
   try {
     media = await client.downloadMedia(job.mediaId);
   } catch (err) {
-    const tooLarge = err instanceof WhatsAppError && err.status === 413;
+    const status = channelErrorInfo(err).status;
     throw new VoiceError(
-      tooLarge ? "too_large" : "download",
-      err instanceof WhatsAppError ? String(err.status) : undefined,
+      status === 413 ? "too_large" : "download",
+      isChannelError(err) ? String(status) : undefined,
     );
   }
   const speko = spekoFromEnv(env);
