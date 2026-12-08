@@ -4,7 +4,7 @@
 
 **Try it:** [Chat on WhatsApp](https://wa.me/2347059938471?text=Hi%20Sabi) ·
 [Chat on Telegram](https://t.me/sabitgai_bot?start=hi) ·
-[Try in your browser](https://sabi.gift-card-balance-checker.workers.dev/try) (no WhatsApp
+[Try in your browser](https://sabi.gift-card-balance-checker.workers.dev/try) (no app
 needed) · [Website](https://sabi.gift-card-balance-checker.workers.dev) ·
 [Give feedback](https://sabi.gift-card-balance-checker.workers.dev/feedback)
 
@@ -29,11 +29,19 @@ rug pull? How do you know a coin is real? One of them just turned ₦50,000 into
 memecoin. Was that luck, or something she could learn? And if it can go up that fast, how fast
 can it go down?
 
+Then there was Telegram. Dolapo had joined a few crypto groups there to learn, and they were
+louder than her friends. "Signal" channels promised sure wins. Every few days someone slid into
+her DMs with a "crypto masterclass" that would change her life, as soon as she paid for it. Some
+of those people knew a little, some knew nothing, and some only wanted her money. She couldn't
+tell which was which.
+
 So she brought her questions to me. I build software, so she figured I'd know.
 
 > "Wetin be rug pull?"
 >
 > "Abeg check this coin wey dem drop for the group. E legit?"
+>
+> "One guy for Telegram dey sell course. Make I pay?"
 >
 > "If I put ₦20,000, how much SOL be that?"
 >
@@ -56,7 +64,8 @@ Dolapo isn't rare. All over Nigeria, young people are looking at crypto, because
 losing value, or because everyone around them seems to be in it. Most of them learn the way she
 did: in WhatsApp and Telegram groups, in English, in dollars, from people who are also guessing.
 Right next to the real coins sit the "double your money in 7 days" platforms, and tokens made
-only to be dumped on newcomers.
+only to be dumped on newcomers. Telegram is where many of the worst ones live: fake signal
+channels, paid "masterclasses", and "support agents" who ask for your secret words.
 
 What they need isn't another trading app. It's a patient friend who knows this stuff, answers
 right away, speaks their language, and can answer three questions honestly:
@@ -71,10 +80,11 @@ I couldn't be that friend for Dolapo. So I built one.
 
 _Sabi_ is Pidgin for "to know". Someone who sabi is someone who knows.
 
-Sabi lives on WhatsApp, where Dolapo already spends her day, and on Telegram, where a lot of
-crypto talk happens. You talk to it the way you'd talk to a friend: in **Pidgin, English or
-Yorùbá**, by text or by **voice note**. It answers in seconds, at 2am if need be, and it never
-gets tired of "small" questions.
+Sabi works on **WhatsApp and Telegram**, the two apps where Dolapo already spends her day, and where
+the crypto talk (and the scams) find her. When someone in a Telegram group posts a coin or sells a
+course, she forwards it to Sabi without leaving the app. You talk to Sabi the way you'd talk to a
+friend: in **Pidgin, English or Yorùbá**, by text or by **voice note**. It answers in seconds, at
+2am if need be, and it never gets tired of "small" questions.
 
 - Every price and every wallet total comes back **in naira**, from live CoinGecko data.
 - Paste a coin or a suspicious message and Sabi tells you 🟢, 🟡 or 🔴, and **why**, in plain
@@ -88,8 +98,9 @@ gets tired of "small" questions.
 
 ## Sabi in real chats
 
-These are real WhatsApp conversations with Sabi. My phone number and wallet address are blurred.
-Each one answers a question Dolapo once brought to me.
+These are real conversations with Sabi on WhatsApp. On Telegram it's the same Sabi, with the same
+answers. My phone number and wallet address are blurred. Each one answers a question Dolapo once
+brought to me.
 
 ### "Wetin SOL worth today?"
 
@@ -118,9 +129,10 @@ Sabi answers in the language you use. The labels on the right are only for this 
 
 ### "Abeg check this one. E legit?"
 
-This is a real message that goes around Nigerian WhatsApp groups. Sabi doesn't just say "scam";
-it points at each trick: the bonus bait, the borrowed "UK FCA" name, the "team size" and
-"commission" (a pyramid), and the small first deposit. I blurred the scam's links here.
+This is a real message that goes around Nigerian WhatsApp and Telegram groups. Forward it to Sabi
+from either app. Sabi doesn't just say "scam"; it points at each trick: the bonus bait, the borrowed
+"UK FCA" name, the "team size" and "commission" (a pyramid), and the small first deposit. I blurred
+the scam's links here.
 
 <p>
   <img src="docs/img/wa-scam-message.webp" alt="A forwarded 'mining platform' message promising up to 999 USDT" width="280" />
@@ -180,7 +192,7 @@ the words and never passes them to the AI.
 
 <img src="docs/img/wa-seed-warning.webp" alt="A test seed phrase is sent; Sabi replies 'Abeg STOP! Never send your 12 secret words…'" width="280" />
 
-### No WhatsApp?
+### No WhatsApp or Telegram?
 
 Judges and anyone else can use the same Sabi in the browser at
 [`/try`](https://sabi.gift-card-balance-checker.workers.dev/try), in light or dark, starting from
@@ -200,6 +212,9 @@ next to the demo.
 
 ## Everything Sabi does, at a glance
 
+Everything here works the same on [WhatsApp](https://wa.me/2347059938471?text=Hi%20Sabi) and
+[Telegram](https://t.me/sabitgai_bot?start=hi), and in the web chat.
+
 | Feature             | What you send                                                    | What you get                                                                                                          |
 | ------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | **Prices in naira** | "Wetin be SOL price?"                                            | The price in ₦ (and $), with the 24h change                                                                           |
@@ -208,7 +223,6 @@ next to the demo.
 | **Safe swaps**      | "Swap ₦500 of SOL to USDC"                                       | A one-time link: a naira summary and a price check, then **you** approve in Phantom; "Done ✅" with a Solscan receipt |
 | **Price alerts**    | "Tell me when SOL reach ₦300k"                                   | One message when it happens (on WhatsApp even after 24h, using an approved template)                                  |
 | **Voice notes**     | A voice note in Pidgin, English or Yorùbá                        | The same answers, understood from speech, replied in text                                                             |
-| **Telegram**        | A message to Sabi's Telegram bot                                 | The same Sabi in a private Telegram chat: prices, scam checks, wallets, swaps, alerts, voice notes                    |
 | **Web chat**        | [`/try`](https://sabi.gift-card-balance-checker.workers.dev/try) | The same brain and tools in the browser, light or dark                                                                |
 | **Delete my data**  | "delete my data", then "YES DELETE"                              | Everything Sabi stored about you is deleted                                                                           |
 
@@ -234,13 +248,11 @@ flowchart LR
   C["Cron every 5 min"] -->|price alerts| CG
 ```
 
-- **WhatsApp Cloud API** sends messages to a webhook. The Worker checks Meta's signature, answers
-  within milliseconds and puts the message on a **Cloudflare Queue**, so slow work never makes
-  WhatsApp retry.
-- **Telegram** (Bot API) works the same way: its webhook checks Telegram's secret header, saves the
-  message and queues it. One chat-client interface (`src/channels/`) lets the same brain, tools,
-  limits and safety checks answer on WhatsApp or Telegram. Only private chats with the bot are
-  answered.
+- **WhatsApp** (Cloud API) and **Telegram** (Bot API) each send messages to their own webhook. The
+  Worker checks the sender (Meta's signature, Telegram's secret header), answers within
+  milliseconds and puts the message on a **Cloudflare Queue**, so slow work never makes either app
+  retry. One chat-client interface (`src/channels/`) lets the same brain, tools, limits and safety
+  checks answer on both apps.
 - **The brain** is Claude (Anthropic) with tools. Claude understands the question and writes the
   reply in the user's language, but **all numbers and verdicts are computed in code** and handed
   to Claude pre-formatted, so it only copies them.
