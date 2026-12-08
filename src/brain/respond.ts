@@ -102,7 +102,7 @@ export async function respond(
       firstContact: !replied && history.length === 0,
       ...(args.voice ? { voice: true } : {}),
       ...(args.forwarded ? { forwarded: true } : {}),
-      ...(args.channel === "web" ? { channel: "web" as const } : {}),
+      ...(args.channel === "web" || args.channel === "telegram" ? { channel: args.channel } : {}),
       now: now(),
     },
     {

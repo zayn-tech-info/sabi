@@ -12,6 +12,10 @@ interface SabiSecrets {
   SPEKO_API_KEY: string;
   /** Jupiter swap API key (portal.jup.ag), optional: quotes also work without one, more slowly. */
   JUPITER_API_KEY?: string;
+  /** Telegram bot token from @BotFather (issue #47). Worker-only: it goes in the API URL. */
+  TELEGRAM_BOT_TOKEN?: string;
+  /** Checked on every Telegram webhook call (X-Telegram-Bot-Api-Secret-Token). Agent-generated. */
+  TELEGRAM_WEBHOOK_SECRET?: string;
   /** Locks /admin routes (agent-generated, stored only in Cloudflare). Routes 404 when unset. */
   ADMIN_TOKEN: string;
 }

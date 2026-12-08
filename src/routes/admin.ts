@@ -15,6 +15,8 @@ import { jupiterFromEnv } from "../clients/jupiter";
 import { SECRET_WARNING } from "../queue/consumer";
 import { log } from "../lib/logger";
 import { checkRateLimit } from "../lib/rateLimit";
+import { safeEqual } from "../lib/safeEqual";
+import { TelegramClient, TelegramError, telegramConfigFromEnv } from "../clients/telegram";
 import { collectPeriod, collectStats, parseSince } from "../lib/stats";
 import { listFeedback } from "./feedback";
 import type { SavedAlert } from "../alerts/store";
@@ -122,6 +124,61 @@ function templateError(err: unknown) {
 
 /** GET /admin/stats — usage numbers (counts only) for the demo and README: `npm run stats`. */
 // ?since=YYYY-MM-DD adds a "period" block with the numbers from that day on (testing round).
+/**
+ * POST /admin/telegram/setup — points the Telegram bot at this Worker's webhook, with the secret
+ * Telegram must send back. Needs TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET. Prints no secrets.
+ */
+admin.post("/telegram/setup", async (c) => {
+  const secret = c.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!secret || !/^[A-Za-z0-9_-]{32,256}$/.test(secret)) {
+    return c.json({ ok: false, error: "webhook_secret_missing_or_invalid" }, 400);
+  }
+  try {
+    const tg = new TelegramClient(telegramConfigFromEnv(c.env));
+    const me = await tg.getMe();
+    const url = new URL("/webhooks/telegram", c.env.PUBLIC_BASE_URL).toString();
+    await tg.setWebhook(url, secret);
+    const info = await tg.getWebhookInfo();
+    return c.json({ ok: true, bot: me.username ?? null, webhook: webhookSummary(info) });
+  } catch (err) {
+    return c.json(telegramAdminError(err), 502);
+  }
+});
+
+/** GET /admin/telegram/status — the bot's name and whether Telegram can reach the webhook. */
+admin.get("/telegram/status", async (c) => {
+  try {
+    const tg = new TelegramClient(telegramConfigFromEnv(c.env));
+    const [me, info] = await Promise.all([tg.getMe(), tg.getWebhookInfo()]);
+    return c.json({
+      ok: Boolean(info.url) && !info.last_error_message,
+      bot: me.username ?? null,
+      webhook: webhookSummary(info),
+      secretSet: Boolean(c.env.TELEGRAM_WEBHOOK_SECRET),
+    });
+  } catch (err) {
+    return c.json(telegramAdminError(err), 502);
+  }
+});
+
+function webhookSummary(info: Awaited<ReturnType<TelegramClient["getWebhookInfo"]>>) {
+  return {
+    url: info.url || null,
+    pending: info.pending_update_count,
+    lastError: info.last_error_message ?? null,
+    lastErrorAt: info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null,
+    allowedUpdates: info.allowed_updates ?? null,
+  };
+}
+
+function telegramAdminError(err: unknown) {
+  if (err instanceof TelegramError) {
+    return { ok: false, status: err.status, code: err.code ?? null, error: err.message };
+  }
+  const missing = (err as { missing?: string[] } | null)?.missing;
+  return { ok: false, error: missing ? `missing: ${missing.join(", ")}` : "unknown" };
+}
+
 admin.get("/stats", async (c) => {
   const q = c.req.query("since");
   const since = parseSince(q);
@@ -366,7 +423,7 @@ interface BrainRequest {
   firstContact?: unknown;
   voice?: unknown;
   forwarded?: unknown;
-  /** "web" for the web chat at /try (WhatsApp when left out). */
+  /** "web" for the web chat at /try, "telegram" for Telegram (WhatsApp when left out). */
   channel?: unknown;
   /** Optional rubric: a Claude Haiku judge grades the reply against it. */
   rubric?: unknown;
@@ -437,7 +494,7 @@ admin.post("/brain", async (c) => {
       firstContact: body.firstContact === true,
       voice: body.voice === true,
       forwarded: body.forwarded === true,
-      ...(body.channel === "web" ? { channel: "web" as const } : {}),
+      ...(body.channel === "web" || body.channel === "telegram" ? { channel: body.channel } : {}),
       now: Date.now(),
     },
     {
@@ -538,11 +595,3 @@ function trimRaw(raw: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** Constant-time comparison (hash first so different lengths don't leak). */
-async function safeEqual(a: string, b: string): Promise<boolean> {
-  const enc = new TextEncoder();
-  const [ha, hb] = await Promise.all([
-    crypto.subtle.digest("SHA-256", enc.encode(a)),
-    crypto.subtle.digest("SHA-256", enc.encode(b)),
-  ]);
-  return crypto.subtle.timingSafeEqual(ha, hb);
-}

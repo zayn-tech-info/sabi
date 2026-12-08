@@ -28,7 +28,9 @@
     "stats": "tsx scripts/stats.ts",
     "report": "tsx scripts/report.ts",
     "smoke:speko": "tsx scripts/smoke-speko.ts",
-    "smoke:template": "tsx scripts/smoke-template.ts"
+    "smoke:template": "tsx scripts/smoke-template.ts",
+    "telegram:status": "tsx scripts/telegram.ts",
+    "telegram:setup": "tsx scripts/telegram.ts --setup"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

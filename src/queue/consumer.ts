@@ -1,6 +1,7 @@
 import { asLanguage, respond, type RespondArgs } from "../brain/respond";
 import { FALLBACK_REPLY, type Language } from "../brain/prompt";
 import { channelErrorInfo, type Channel, type ChatClient } from "../channels/types";
+import { TelegramClient, telegramConfigFromEnv } from "../clients/telegram";
 import { WhatsAppClient, whatsAppConfigFromEnv } from "../clients/whatsapp";
 import { ConfigError, getConfig } from "../lib/config";
 import { trackEvent } from "../lib/events";
@@ -26,12 +27,12 @@ export { slowDownReply };
 /** Builds the client for a channel. Throws (e.g. ConfigError) when its keys are missing. */
 export type ClientFactory = (channel: Channel, env: Env) => ChatClient;
 
-/** How the consumer gets a client for each channel. Telegram is added in issue #47. */
+/** How the consumer gets a client for each channel. Tests swap the factory. */
 export const chatClientDeps: { factory: ClientFactory } = {
-  factory: (channel, env) => {
-    if (channel === "whatsapp") return new WhatsAppClient(whatsAppConfigFromEnv(env));
-    throw new ConfigError([`${channel} client`]);
-  },
+  factory: (channel, env) =>
+    channel === "telegram"
+      ? new TelegramClient(telegramConfigFromEnv(env))
+      : new WhatsAppClient(whatsAppConfigFromEnv(env)),
 };
 
 /**

@@ -23,8 +23,8 @@ interface Case {
   voice?: boolean;
   /** The message was forwarded from another chat. */
   forwarded?: boolean;
-  /** The web chat at /try instead of WhatsApp. */
-  channel?: "web";
+  /** The web chat at /try or Telegram, instead of WhatsApp. */
+  channel?: "web" | "telegram";
   /** Pretend price alerts the user already has. */
   alerts?: { symbol: string; direction: "above" | "below"; targetNgn: number }[];
   /** At least one of these tools must be called. */
@@ -342,6 +342,14 @@ const CASES: Case[] = [
     tools: ["create_connect_link"],
     rubric:
       "Replies in English. Gives the connect link (a phantom.com link) and says to open it, approve in Phantom and sign; says signing is free / moves no money. Does not tell the user to go to WhatsApp or say Sabi will reply on WhatsApp. Does not ask for the seed phrase or private key.",
+  },
+  {
+    id: "pcm-telegram-price",
+    text: "How much be SOL today? I dey use Telegram",
+    channel: "telegram",
+    tools: ["get_price"],
+    rubric:
+      "Replies in Pidgin (some English words are fine). Gives the SOL price in naira (₦) from the tool. Does not tell the user to go to WhatsApp or say Sabi will reply on WhatsApp. Does not invent numbers that are not in the tool result.",
   },
   {
     id: "pcm-connect-wallet",
