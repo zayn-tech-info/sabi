@@ -2,9 +2,8 @@
 
 **The crypto friend wey sabi your language.**
 
-<!-- Add "[Chat on Telegram](https://t.me/<bot>?start=hi) ·" to the line below once the bot exists. -->
-
 **Try it:** [Chat on WhatsApp](https://wa.me/2347059938471?text=Hi%20Sabi) ·
+[Chat on Telegram](https://t.me/sabitgai_bot?start=hi) ·
 [Try in your browser](https://sabi.gift-card-balance-checker.workers.dev/try) (no WhatsApp
 needed) · [Website](https://sabi.gift-card-balance-checker.workers.dev) ·
 [Give feedback](https://sabi.gift-card-balance-checker.workers.dev/feedback)
