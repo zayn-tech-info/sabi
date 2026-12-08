@@ -555,6 +555,8 @@ function check(c: Case, r: BrainResponse): string[] {
   const allowed = [
     c.text,
     ...(c.history ?? []).map((h) => h.text),
+    // A tagged message's own numbers ("₦50,000 course", "$200") may be quoted back.
+    ...(c.quoted ? [c.quoted.text] : []),
     ...r.toolCalls.map((t) => t.output),
   ];
   const ungrounded = ungroundedNumbers(r.reply.replace(/_?Data by CoinGecko_?/g, ""), allowed);
