@@ -9,6 +9,7 @@ import { chatApi, serveTryPage } from "./routes/chat";
 import { serveLanding, servePrivacy } from "./routes/pages";
 import { log } from "./lib/logger";
 import { whatsapp } from "./routes/whatsapp";
+import { telegram } from "./routes/telegram";
 
 // The Sabi Worker: web pages, API routes, the WhatsApp webhook and the queue consumer.
 export const app = new Hono<{ Bindings: Env }>();
@@ -24,6 +25,7 @@ app.get("/health", (c) => c.json({ ok: true }));
 
 // WhatsApp webhook: verification (GET) and incoming messages (POST).
 app.route("/webhooks/whatsapp", whatsapp);
+app.route("/webhooks/telegram", telegram);
 
 // One-time links: the approve page (opens inside Phantom) and its API.
 app.get("/a/:token", servePage);
