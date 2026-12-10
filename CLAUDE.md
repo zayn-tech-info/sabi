@@ -60,13 +60,14 @@
   planned: #21 (stretch features).
 - **The submission kit is in `docs/submission.md`:** the steps, the demo script, the texts to paste and
   an X post draft. Follow it.
-- **Swaps are in practice mode** (devnet) since 10 Dec, after two real ₦500 swaps for the demo.
+- **Swaps are in practice mode** (devnet) since 10 Dec, after the real ₦500 swaps for the demo (the
+  project is submitted).
   Live swaps use Jupiter `/build` → a v0 transaction Sabi compiles (`compileV0Message`), simulated
   on mainnet; Phantom signs and sends it, and `/submit` checks the landed transaction
   (`checkLanded`: fee payer, memo code, Jupiter ran, amount received). For live again, deploy with
   `--var SWAP_MODE:live`.
 - **WhatsApp stopped receiving on 9 Dec 17:07 UTC** (Meta sent no webhooks; config and health were
-  fine). `GET /admin/smoke/whatsapp` shows number status, health, subscribed apps, webhook hosts
+  fine); it works again since 10 Dec, after the re-subscribe below. `GET /admin/smoke/whatsapp` shows number status, health, subscribed apps, webhook hosts
   and the app's webhook fields; `POST /admin/whatsapp/subscribe` re-subscribes the app (done 10 Dec).
 - **When the human sends the video links:** replace the "Demo video: coming soon" line near the top of
   `README.md`, and fill the "Demo video" link in `docs/submission.md`.
