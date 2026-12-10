@@ -238,7 +238,44 @@ export class WhatsAppClient {
             Object.entries(hooks as Record<string, unknown>).map(([k, v]) => [k, hostOf(v)]),
           )
         : hooks;
-    return { phone: withoutIds(phone), waba: withoutIds(waba), subscribedApps, webhookHosts };
+    return {
+      phone: withoutIds(phone),
+      waba: withoutIds(waba),
+      subscribedApps,
+      webhookHosts,
+      // Kept for the caller (it holds the app's id), not for display.
+      rawHealth: phone.health_status,
+    };
+  }
+
+  /**
+   * The app's own webhook subscriptions (which objects, which fields, active or not, and the
+   * callback host). Needs an app token (app id + app secret), which never leaves the Worker.
+   */
+  async appSubscriptions(appId: string, appSecret: string): Promise<unknown> {
+    if (!/^\d{5,25}$/.test(appId)) return { error: "no app id" };
+    const res = await this.fetchWithTimeout(`${this.base}/${appId}/subscriptions`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${appId}|${appSecret}` },
+    });
+    const body = (await res.json().catch(() => null)) as {
+      data?: {
+        object?: string;
+        active?: boolean;
+        callback_url?: string;
+        fields?: { name?: string }[];
+      }[];
+      error?: { message?: string; code?: number };
+    } | null;
+    if (!res.ok || !body?.data) {
+      return { error: (body?.error?.message ?? `HTTP ${res.status}`).slice(0, 200) };
+    }
+    return body.data.map((d) => ({
+      object: d.object ?? null,
+      active: d.active ?? null,
+      callbackHost: hostOf(d.callback_url),
+      fields: (d.fields ?? []).map((f) => f.name ?? "?"),
+    }));
   }
 
   /** Points the business account's webhooks (messages, statuses) at this app again. */

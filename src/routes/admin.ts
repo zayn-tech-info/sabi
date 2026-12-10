@@ -92,8 +92,22 @@ admin.get("/smoke/phone", async (c) => {
  */
 admin.get("/smoke/whatsapp", async (c) => {
   const wa = new WhatsAppClient(whatsAppConfigFromEnv(c.env));
-  return c.json({ ok: true, ...(await wa.diagnose(c.env.WHATSAPP_BUSINESS_ACCOUNT_ID)) });
+  const found = await wa.diagnose(c.env.WHATSAPP_BUSINESS_ACCOUNT_ID);
+  // The app's id is in the number's health report; its subscriptions need the app token.
+  const appId = c.req.query("app") ?? appIdFrom(found.rawHealth);
+  const appSubscriptions = await wa
+    .appSubscriptions(appId ?? "", c.env.WHATSAPP_APP_SECRET)
+    .catch((err: unknown) => ({ error: err instanceof Error ? err.message : "error" }));
+  const { rawHealth: _raw, ...shown } = found;
+  void _raw;
+  return c.json({ ok: true, ...shown, appSubscriptions });
 });
+
+function appIdFrom(health: unknown): string | null {
+  const entities = (health as { entities?: { entity_type?: string; id?: string }[] } | null)
+    ?.entities;
+  return entities?.find((e) => e.entity_type === "APP")?.id ?? null;
+}
 
 /** POST /admin/whatsapp/subscribe — re-subscribes this app to the business account's webhooks. */
 admin.post("/whatsapp/subscribe", async (c) => {
