@@ -50,23 +50,21 @@
   texts are "Name: …". Personal tools (wallet, swaps, alerts) are off in groups. Removing the bot
   deletes the group row.
 
-## Current status (handoff, 7 Dec 2026)
+## Current status (handoff, 10 Dec 2026)
 
 - **All build issues are done.** Open: #16 (user testing), #18 (fixes from testing), #19 (README:
   only a token-check screenshot slot is left), #20 (demo video and submission). Closed as not
   planned: #21 (stretch features).
 - **The submission kit is in `docs/submission.md`:** the steps, the demo script, the texts to paste and
   an X post draft. Follow it.
-- **Swaps are LIVE right now (real money).** This was set at deploy time with
-  `CLOUDFLARE_API_TOKEN=proxy-injected npx wrangler deploy --var SWAP_MODE:live`.
-  `wrangler.jsonc` still says `practice`, so a normal `npm run deploy` switches back to practice. Do
-  that once the human says the demo swap is recorded, or before any other deploy unless they want live
-  kept. Live mode needs about ₦2,000 of SOL in Phantom (₦500 swap + 0.01 SOL fee reserve) with Testnet
-  Mode off.
-- **If the live swap fails:** nothing moves. Read the Worker logs through the observability API
-  (`swap_message_changed`, `swap_submitted`, `jupiter_call`). If Phantom edited Jupiter's transaction
-  (`swap_message_changed`), switch live swaps to Jupiter `/build` and have Phantom sign and send,
-  verifying the landed transaction, as practice mode already does.
+- **Swaps are in practice mode** (devnet) since 10 Dec, after two real ₦500 swaps for the demo.
+  Live swaps use Jupiter `/build` → a v0 transaction Sabi compiles (`compileV0Message`), simulated
+  on mainnet; Phantom signs and sends it, and `/submit` checks the landed transaction
+  (`checkLanded`: fee payer, memo code, Jupiter ran, amount received). For live again, deploy with
+  `--var SWAP_MODE:live`.
+- **WhatsApp stopped receiving on 9 Dec 17:07 UTC** (Meta sent no webhooks; config and health were
+  fine). `GET /admin/smoke/whatsapp` shows number status, health, subscribed apps, webhook hosts
+  and the app's webhook fields; `POST /admin/whatsapp/subscribe` re-subscribes the app (done 10 Dec).
 - **When the human sends the video links:** replace the "Demo video: coming soon" line near the top of
   `README.md`, and fill the "Demo video" link in `docs/submission.md`.
 - **Screenshots for the README** (`docs/img/wa-*.webp`). Edit them in the scratchpad with PIL before

@@ -174,7 +174,8 @@ move anything.
 A swap never happens inside the chat. Sabi shows the deal in naira, checks the price against the
 market (this one was 2% worse than the market, so it gets ⚠️), and sends a one-time link that
 opens in Phantom. You read the summary there and approve it yourself. These shots are from
-practice mode on Solana's test network, so no real money moved.
+practice mode on Solana's test network, so no real money moved. The demo video shows a real ₦500
+swap on Solana mainnet, approved the same way.
 
 <p>
   <img src="docs/img/wa-swap-link.webp" alt="'Can you help me swap ₦5000 worth of USDC to SOL?'; Sabi shows the amounts, a price check and one-time links" width="280" />
@@ -307,14 +308,16 @@ latency (never the API key).
   `signMessage` a one-time message. The Worker checks the Ed25519 signature, so Sabi knows the
   wallet is yours without ever seeing a key. (Pasting a public address works too, for
   read-only checks.)
-- **Swaps signed in your own wallet.** For live swaps Sabi gets a Jupiter order, shows a naira
-  summary and a **price guard** (≤ 1.5% from the CoinGecko market price ✅, 1.5–5% ⚠️, over 5%
-  ⛔ blocked), then Phantom asks you to approve. The Worker checks the signer is your linked
-  wallet before Jupiter sends it, waits for confirmation and replies with a Solscan link.
-- **Practice mode on devnet.** Jupiter only runs on mainnet, so until the demo Sabi runs in
-  practice mode: the same flow on Solana devnet with a self-transfer and a memo. Phantom signs and
-  sends it, and the Worker reads the landed transaction back through Helius to check the fee
-  payer and the memo's one-time code.
+- **Swaps signed and sent from your own wallet.** Sabi gets the route from Jupiter's `/build`,
+  shows a naira summary and a **price guard** (≤ 1.5% from the CoinGecko market price ✅, 1.5–5%
+  ⚠️, over 5% ⛔ blocked), and builds one version-0 transaction for your linked wallet only: the
+  swap plus a memo with a one-time code. It simulates it first (to set the compute budget and catch
+  "not enough funds"), then Phantom signs and sends it. The Worker reads the landed transaction
+  back through Helius and checks that your wallet paid, it succeeded, Jupiter ran and you really
+  received the token; that amount is what "Done ✅" reports, with a Solscan link.
+- **Practice mode on devnet.** Jupiter only runs on mainnet, so testers get practice mode by
+  default: the same approve flow on Solana devnet with a self-transfer and a memo, checked the same
+  way. The demo's real swap ran in live mode on mainnet.
 - **Onchain cross-checks.** The scam check reads the token's mint account through **Helius**
   (`getAccountInfo`). If CoinGecko and the chain disagree about mint or freeze authority, Sabi
   trusts the chain and says so. Helius also gives wallet balances when CoinGecko can't.
@@ -411,7 +414,7 @@ src/
                   /webhooks/telegram
 web/              the pages (HTML) and their fonts and images
 migrations/       D1 database schema
-test/             443 tests
+test/             451 tests
 SABI_PLAN.md      the full build plan
 ```
 

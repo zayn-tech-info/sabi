@@ -8,13 +8,13 @@ track). Deadline: **15 Dec 2026, 23:59 UTC**. Target: submit on **14 Dec**.
 - Web chat (no WhatsApp needed): https://sabi.gift-card-balance-checker.workers.dev/try
 - WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
 - Telegram: https://t.me/sabitgai_bot?start=hi
+- Add Sabi to a Telegram group: https://t.me/sabitgai_bot?startgroup=true
 - Repo: https://github.com/zayn-tech-info/sabi
 
-## Where things stand (7 Dec 2026)
+## Where things stand (10 Dec 2026)
 
 - **Built and live:**
-  - WhatsApp and the `/try` web chat;
-  - Telegram (@sabitgai_bot);
+  - WhatsApp, Telegram (private chats and groups) and the `/try` web chat;
   - prices in naira;
   - scam checks;
   - wallet worth;
@@ -23,16 +23,16 @@ track). Deadline: **15 Dec 2026, 23:59 UTC**. Target: submit on **14 Dec**.
   - voice notes in Pidgin, English and Yorùbá;
   - privacy and "delete my data";
   - the feedback page.
-- **README:** done, with Dolapo's story and 13 WhatsApp screenshots.
-- **Swaps are in LIVE mode** (real money, real Solana network) for the demo video. This was set at deploy
-  time with `wrangler deploy --var SWAP_MODE:live`. `wrangler.jsonc` still says `practice`, so **any
-  normal deploy switches Sabi back to practice mode**.
+- **The real swap is done:** two live ₦500 swaps confirmed on mainnet on 10 Dec. Phantom signed and
+  sent them, and Sabi checked what landed.
+- **Swaps are back in practice mode** (devnet, no real money) so judges and testers can't move real
+  money by accident. For a live demo again: `CLOUDFLARE_API_TOKEN=proxy-injected npx wrangler deploy
+--var SWAP_MODE:live`.
+- **The demo video is recorded.**
 - **Still to do:**
-  1. the real swap;
-  2. the demo video and Dolapo's video;
-  3. adding the video links to the README;
-  4. submitting;
-  5. optionally, the token-check screenshot and tester feedback.
+  1. upload the video;
+  2. add the link to the README and below;
+  3. submit.
 
 ## Steps to submit
 
@@ -97,9 +97,9 @@ Sabi
 
 ### One-liner
 
-The crypto friend wey sabi your language: a WhatsApp and Telegram assistant that helps Nigerians new to crypto see
-their wallet in naira, spot scams before they buy, and swap safely, in Pidgin, English or Yorùbá, by
-text or voice note.
+The crypto friend wey sabi your language: a WhatsApp and Telegram assistant (also in Telegram
+groups) that helps Nigerians new to crypto see their wallet in naira, spot scams before they buy,
+and swap safely, in Pidgin, English or Yorùbá, by text or voice note.
 
 ### Description
 
@@ -143,13 +143,16 @@ ends with "Data by CoinGecko".
 
 - **Connect a wallet safely:** the user signs a one-time message in Phantom (`signMessage`). The server
   verifies the Ed25519 signature, so no key is ever shared.
-- **Swaps the user signs:** Jupiter quotes and orders, a server-side price guard against the CoinGecko
-  price (✅ up to 1.5%, ⚠️ 1.5–5%, ⛔ over 5%), and one-time approve links that open in Phantom. The
-  signer must be the linked wallet. Confirmation goes back to the chat with a Solscan receipt.
+- **Swaps the user signs and sends:** Jupiter `/build` routes, a server-side price guard against the
+  CoinGecko price (✅ up to 1.5%, ⚠️ 1.5–5%, ⛔ over 5%), and one-time approve links that open in
+  Phantom. Sabi builds a version-0 transaction for the linked wallet only, simulates it, and Phantom
+  signs and sends it. Sabi then reads the landed transaction and checks the wallet paid, Jupiter ran
+  and the token arrived, and reports the real amount with a Solscan receipt. A real ₦500 swap on
+  mainnet is in the demo.
 - **Onchain checks with Helius:** the token's mint account (`getAccountInfo`) is cross-checked against
   CoinGecko's mint and freeze authority data; also wallet balances and transaction confirmation.
-- **Practice mode on devnet:** testers can try the full approve flow with free test SOL. Sabi reads the
-  landed transaction back to verify it.
+- **Practice mode on devnet (the default for testers):** the full approve flow with free test SOL. Sabi
+  reads the landed transaction back to verify it.
 
 ### Links
 
