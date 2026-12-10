@@ -525,6 +525,7 @@ describe("WhatsApp health admin routes", () => {
     expect(body.phone.messaging_limit_tier).toMatchObject({ error: expect.any(String) });
     expect(body.waba.health_status).toBe("health_status-value");
     expect(body.subscribedApps).toEqual([]);
+    expect(JSON.stringify(body)).not.toContain('"id"');
   });
 
   it("re-subscribes the app to the business account's webhooks", async () => {

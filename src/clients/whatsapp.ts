@@ -218,13 +218,27 @@ export class WhatsAppClient {
     let subscribedApps: unknown;
     try {
       const res = await this.graph<{
-        data?: { whatsapp_business_api_data?: { name?: string; id?: string } }[];
+        data?: {
+          whatsapp_business_api_data?: { name?: string };
+          override_callback_uri?: string;
+        }[];
       }>(`/${wabaId}/subscribed_apps`, { method: "GET" });
-      subscribedApps = (res.data ?? []).map((a) => a.whatsapp_business_api_data?.name ?? "app");
+      subscribedApps = (res.data ?? []).map((a) => ({
+        name: a.whatsapp_business_api_data?.name ?? "app",
+        overrideHost: hostOf(a.override_callback_uri),
+      }));
     } catch (err) {
       subscribedApps = { error: err instanceof Error ? err.message.slice(0, 200) : "error" };
     }
-    return { phone, waba, subscribedApps };
+    // Where Meta sends this number's webhooks: the app's URL and any override (host only).
+    const hooks = await field(this.cfg.phoneNumberId, "webhook_configuration");
+    const webhookHosts =
+      hooks && typeof hooks === "object" && !("error" in hooks)
+        ? Object.fromEntries(
+            Object.entries(hooks as Record<string, unknown>).map(([k, v]) => [k, hostOf(v)]),
+          )
+        : hooks;
+    return { phone: withoutIds(phone), waba: withoutIds(waba), subscribedApps, webhookHosts };
   }
 
   /** Points the business account's webhooks (messages, statuses) at this app again. */
@@ -309,4 +323,22 @@ export class WhatsAppClient {
       throw new WhatsAppError(err instanceof Error ? err.name : "Network error", 0);
     }
   }
+}
+
+/** Just the host of a URL (never its path or query), or null. */
+function hostOf(v: unknown): string | null {
+  if (typeof v !== "string" || !v) return null;
+  try {
+    return new URL(v).host;
+  } catch {
+    return "unreadable";
+  }
+}
+
+/** Drops Meta's numeric ids from a diagnosis before it is shown. */
+function withoutIds(o: Record<string, unknown>): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(o, (k, v: unknown) => (k === "id" ? undefined : v))) as Record<
+    string,
+    unknown
+  >;
 }
