@@ -85,6 +85,26 @@ admin.get("/smoke/phone", async (c) => {
   }
 });
 
+/**
+ * GET /admin/smoke/whatsapp — why WhatsApp messages might not arrive: the number's status and
+ * health, the business account's health, and whether this app gets its webhooks. Read-only;
+ * no phone digits or ids in the answer.
+ */
+admin.get("/smoke/whatsapp", async (c) => {
+  const wa = new WhatsAppClient(whatsAppConfigFromEnv(c.env));
+  return c.json({ ok: true, ...(await wa.diagnose(c.env.WHATSAPP_BUSINESS_ACCOUNT_ID)) });
+});
+
+/** POST /admin/whatsapp/subscribe — re-subscribes this app to the business account's webhooks. */
+admin.post("/whatsapp/subscribe", async (c) => {
+  const wa = new WhatsAppClient(whatsAppConfigFromEnv(c.env));
+  try {
+    return c.json({ ok: await wa.subscribeApp(c.env.WHATSAPP_BUSINESS_ACCOUNT_ID) });
+  } catch (err) {
+    return c.json(templateError(err), 502);
+  }
+});
+
 /** GET /admin/smoke/template — does the price-alert template exist, and is it approved? */
 admin.get("/smoke/template", async (c) => {
   const wa = new WhatsAppClient(whatsAppConfigFromEnv(c.env));

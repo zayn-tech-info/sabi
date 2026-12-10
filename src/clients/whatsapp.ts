@@ -179,6 +179,62 @@ export class WhatsAppClient {
     });
   }
 
+  /**
+   * Why messages might not reach Sabi: the number's and the business account's status fields
+   * (each asked for on its own, so one field Meta doesn't know can't hide the others) and which
+   * apps the business account sends its webhooks to. Read-only.
+   */
+  async diagnose(wabaId: string): Promise<Record<string, unknown>> {
+    const field = async (id: string, name: string): Promise<unknown> => {
+      try {
+        const res = await this.graph<Record<string, unknown>>(`/${id}?fields=${name}`, {
+          method: "GET",
+        });
+        return res[name] ?? null;
+      } catch (err) {
+        return { error: err instanceof Error ? err.message.slice(0, 200) : "error" };
+      }
+    };
+    const phoneFields = [
+      "status",
+      "name_status",
+      "quality_rating",
+      "messaging_limit_tier",
+      "account_mode",
+      "platform_type",
+      "code_verification_status",
+      "is_official_business_account",
+      "health_status",
+    ];
+    const wabaFields = ["account_review_status", "health_status", "business_verification_status"];
+    const phone = Object.fromEntries(
+      await Promise.all(
+        phoneFields.map(async (f) => [f, await field(this.cfg.phoneNumberId, f)] as const),
+      ),
+    );
+    const waba = Object.fromEntries(
+      await Promise.all(wabaFields.map(async (f) => [f, await field(wabaId, f)] as const)),
+    );
+    let subscribedApps: unknown;
+    try {
+      const res = await this.graph<{
+        data?: { whatsapp_business_api_data?: { name?: string; id?: string } }[];
+      }>(`/${wabaId}/subscribed_apps`, { method: "GET" });
+      subscribedApps = (res.data ?? []).map((a) => a.whatsapp_business_api_data?.name ?? "app");
+    } catch (err) {
+      subscribedApps = { error: err instanceof Error ? err.message.slice(0, 200) : "error" };
+    }
+    return { phone, waba, subscribedApps };
+  }
+
+  /** Points the business account's webhooks (messages, statuses) at this app again. */
+  async subscribeApp(wabaId: string): Promise<boolean> {
+    const res = await this.graph<{ success?: boolean }>(`/${wabaId}/subscribed_apps`, {
+      method: "POST",
+    });
+    return res.success === true;
+  }
+
   /** The account's message templates (name, status, category, language). Meta has no name filter. */
   async listTemplates(wabaId: string): Promise<TemplateInfo[]> {
     const out: TemplateInfo[] = [];

@@ -494,3 +494,51 @@ describe("template admin routes", () => {
     expect(await res.json()).toMatchObject({ ok: false, code: 200 });
   });
 });
+
+describe("WhatsApp health admin routes", () => {
+  const TOKEN = "test-admin-token-for-unit-tests-only";
+  beforeEach(async () => {
+    await env.DB.prepare("DELETE FROM rate_limits").run();
+  });
+
+  it("reports each status field on its own, and which apps get the webhooks", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/subscribed_apps")) return json(200, { data: [] });
+      const f = url.searchParams.get("fields")!;
+      if (f === "messaging_limit_tier") {
+        return json(400, { error: { message: "Tried accessing nonexisting field", code: 100 } });
+      }
+      return json(200, { [f]: f === "status" ? "CONNECTED" : `${f}-value`, id: "x" });
+    });
+    const res = await app.request(
+      "https://sabi.test/admin/smoke/whatsapp",
+      { headers: { "x-sabi-admin-token": TOKEN } },
+      env,
+    );
+    const body = (await res.json()) as {
+      phone: Record<string, unknown>;
+      waba: Record<string, unknown>;
+      subscribedApps: unknown;
+    };
+    expect(body.phone.status).toBe("CONNECTED");
+    expect(body.phone.messaging_limit_tier).toMatchObject({ error: expect.any(String) });
+    expect(body.waba.health_status).toBe("health_status-value");
+    expect(body.subscribedApps).toEqual([]);
+  });
+
+  it("re-subscribes the app to the business account's webhooks", async () => {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      calls.push(`${init?.method} ${new URL(String(input)).pathname}`);
+      return json(200, { success: true });
+    });
+    const res = await app.request(
+      "https://sabi.test/admin/whatsapp/subscribe",
+      { method: "POST", headers: { "x-sabi-admin-token": TOKEN } },
+      env,
+    );
+    expect(await res.json()).toEqual({ ok: true });
+    expect(calls[0]).toMatch(/^POST \/v[\d.]+\/\d+\/subscribed_apps$/);
+  });
+});
