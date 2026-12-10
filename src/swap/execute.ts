@@ -1,17 +1,25 @@
 // F4 Safe swap, steps 2-3 (SABI_PLAN.md Section 3.5): the approve page asks for a fresh
-// transaction (/build), the user signs it in Phantom, and the Worker checks and sends it (/submit).
-// The wallet only ever signs a message the server built and stored, for the linked wallet: the
-// signature is checked against those exact bytes before anything is sent.
+// transaction (/build), Phantom signs and sends it, and /submit checks what landed on Solana: the
+// linked wallet paid, it succeeded, it carries this build's one-time code, and (live) the wallet
+// really received the token. Phantom adds its own guard instructions while signing, so the exact
+// bytes are never compared on that path.
+// Live swaps are built from Jupiter's /build instructions (Jupiter's docs: /order transactions are
+// only for /execute, and a wallet that changes them can't use /execute).
 import type { Language } from "../brain/prompt";
-import type { CoinGeckoClient } from "../clients/coingecko";
+import { SOL_MINT, type CoinGeckoClient } from "../clients/coingecko";
 import type { HeliusClient, LandedTransaction } from "../clients/helius";
-import type { JupiterClient } from "../clients/jupiter";
+import type { JupiterBuild, JupiterClient } from "../clients/jupiter";
 import { formatTokenAmount } from "../lib/format";
 import { log } from "../lib/logger";
 import { base58Decode, base58Encode, verifyEd25519 } from "../lib/solana";
 import {
   buildPracticeMessage,
+  compileV0Message,
+  computeUnitLimitInstruction,
   describeMessage,
+  type Instruction,
+  memoInstruction,
+  readMessage,
   fromBase64,
   parseTransaction,
   serializeTransaction,
@@ -27,6 +35,8 @@ export interface ExecDeps {
   jupiter: JupiterClient;
   /** Devnet RPC (practice transactions). */
   practiceRpc: HeliusClient;
+  /** Mainnet RPC (live swaps: simulate, send, read what landed). */
+  liveRpc: HeliusClient;
   limits?: { fairPct: number; blockPct: number };
 }
 
@@ -39,6 +49,15 @@ export type BuildError =
 
 /** Lamports the practice transaction sends from the wallet back to itself. */
 const PRACTICE_LAMPORTS = 1000n;
+
+export const JUPITER_PROGRAM_ID = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
+/** Solana's limits: compute units per transaction, bytes per transaction. */
+const MAX_UNITS = 1_400_000;
+const MAX_TX_BYTES = 1232;
+/** Compute budget when simulation isn't available (pays a little more priority fee at worst). */
+const FALLBACK_UNITS = 600_000;
+/** Fewer accounts than Jupiter's 64, so Sabi's memo and Phantom's guard still fit. */
+const LIVE_MAX_ACCOUNTS = 48;
 
 /**
  * A fresh quote, the price guard again, then the transaction for the linked wallet. Returns the
@@ -56,13 +75,14 @@ export async function buildSwap(deps: ExecDeps, payload: SwapPayload): Promise<B
     to: { ...to, priceUsd: prices?.data[to.mint]?.priceUsd || to.priceUsd },
   };
 
+  if (deps.mode === "live") return buildLive(deps, payload, fresh);
+
   let order;
   try {
     order = await deps.jupiter.order({
       inputMint: from.mint,
       outputMint: to.mint,
       amount: BigInt(payload.inRaw),
-      ...(deps.mode === "live" ? { taker: wallet } : {}),
     });
   } catch (err) {
     log.warn("swap_quote_failed", { error: err instanceof Error ? err.message : "unknown" });
@@ -71,54 +91,152 @@ export async function buildSwap(deps: ExecDeps, payload: SwapPayload): Promise<B
   const guard = guardOrder(order, fresh.from, fresh.to, deps.limits);
   if (guard.level === "block") return { ok: false, error: "price_blocked" };
 
+  // A one-time code in the memo: Phantom sends the transaction itself (and changes it a little),
+  // so /submit finds this code in the landed transaction to know it is this swap.
+  const nonce = randomNonce();
   let message: Uint8Array;
-  let transaction: Uint8Array;
-  // A one-time code in the practice memo: Phantom may send the transaction itself (and change it
-  // a little), so /submit finds this code in the landed transaction to know it is this swap.
-  const nonce = deps.mode === "practice" ? randomNonce() : undefined;
   try {
-    if (deps.mode === "practice") {
-      const { blockhash } = await deps.practiceRpc.getLatestBlockhash();
-      message = buildPracticeMessage({
-        payer: wallet,
-        lamports: PRACTICE_LAMPORTS,
-        memo: `Sabi practice swap: ${payload.summary.pay} to ${to.symbol} (devnet, no real money) #${nonce}`,
-        recentBlockhash: blockhash,
+    const { blockhash } = await deps.practiceRpc.getLatestBlockhash();
+    message = buildPracticeMessage({
+      payer: wallet,
+      lamports: PRACTICE_LAMPORTS,
+      memo: `Sabi practice swap: ${payload.summary.pay} to ${to.symbol} (devnet, no real money) #${nonce}`,
+      recentBlockhash: blockhash,
+    });
+  } catch (err) {
+    log.warn("swap_build_failed", { error: err instanceof Error ? err.message : "unknown" });
+    return { ok: false, error: "build_failed" };
+  }
+  return builtResult(payload, message, order.outAmount, nonce, guardText(guard));
+}
+
+/**
+ * Live: Jupiter's quote and instructions (/build), the price guard on that quote, then one
+ * version-0 transaction the linked wallet signs and sends: compute limit, Jupiter's instructions,
+ * and a memo with this build's one-time code. It is simulated first, which sizes the compute
+ * limit and catches a swap that would fail (e.g. not enough funds) before Phantom shows it.
+ */
+async function buildLive(
+  deps: ExecDeps,
+  payload: SwapPayload,
+  fresh: { from: SwapPayload["from"]; to: SwapPayload["to"] },
+): Promise<BuildResult> {
+  const { from, to, wallet } = payload;
+  let quote: JupiterBuild;
+  try {
+    quote = await deps.jupiter.build({
+      inputMint: from.mint,
+      outputMint: to.mint,
+      amount: BigInt(payload.inRaw),
+      taker: wallet,
+      maxAccounts: LIVE_MAX_ACCOUNTS,
+    });
+  } catch (err) {
+    log.warn("swap_quote_failed", { error: err instanceof Error ? err.message : "unknown" });
+    return { ok: false, error: "no_quote" };
+  }
+  const guard = guardOrder(quote, fresh.from, fresh.to, deps.limits);
+  if (guard.level === "block") return { ok: false, error: "price_blocked" };
+
+  const nonce = randomNonce();
+  const memo = `Sabi swap: ${payload.summary.pay} to ${to.symbol} #${nonce}`;
+  const compile = (units: number) =>
+    compileV0Message({
+      payer: wallet,
+      instructions: liveInstructions(quote, units, memo),
+      lookupTables: quote.lookupTables,
+      recentBlockhash: quote.blockhash,
+    });
+  let message: Uint8Array;
+  try {
+    const trial = serializeTransaction([new Uint8Array(64)], compile(MAX_UNITS));
+    const sim = await deps.liveRpc.simulateTransaction(toBase64(trial)).catch((err: unknown) => {
+      log.warn("swap_simulate_unavailable", {
+        error: err instanceof Error ? err.message : "unknown",
       });
-      transaction = serializeTransaction([new Uint8Array(64)], message);
-    } else {
-      if (!order.transaction) {
-        // Jupiter says why: 1 = not enough of the token, 2 = not enough SOL for fees.
-        return { ok: false, error: order.errorCode ? "not_enough" : "build_failed" };
-      }
-      const bytes = fromBase64(order.transaction);
-      if (!bytes) return { ok: false, error: "build_failed" };
-      const tx = parseTransaction(bytes);
-      if (signerIndex(tx, wallet) < 0) return { ok: false, error: "build_failed" };
-      message = tx.message;
-      transaction = bytes;
+      return null;
+    });
+    if (sim?.err) {
+      const lacking = lacksFunds(sim.err, sim.logs);
+      log.warn("swap_simulation_failed", {
+        lacking,
+        error: JSON.stringify(sim.err).slice(0, 200),
+      });
+      return { ok: false, error: lacking ? "not_enough" : "build_failed" };
+    }
+    const units = sim?.unitsConsumed
+      ? Math.min(MAX_UNITS, Math.ceil(sim.unitsConsumed * 1.3) + 20_000)
+      : FALLBACK_UNITS;
+    message = compile(units);
+    // Only the linked wallet signs: no co-signer, nobody else paying.
+    const header = readMessage(message);
+    if (header.requiredSignatures !== 1 || header.accountKeys[0] !== wallet) {
+      log.warn("swap_build_failed", { error: "unexpected signers" });
+      return { ok: false, error: "build_failed" };
+    }
+    const size = serializeTransaction([new Uint8Array(64)], message).length;
+    if (size > MAX_TX_BYTES) {
+      log.warn("swap_build_failed", { error: "too large", size });
+      return { ok: false, error: "build_failed" };
     }
   } catch (err) {
     log.warn("swap_build_failed", { error: err instanceof Error ? err.message : "unknown" });
     return { ok: false, error: "build_failed" };
   }
+  return builtResult(payload, message, quote.outAmount, nonce, guardText(guard));
+}
 
-  const getAbout = formatTokenAmount(fromRawAmount(order.outAmount, to.decimals), to.symbol);
+/**
+ * Jupiter's order (its docs): compute budget, setup, swap, your own instructions, cleanup, other.
+ * Sabi sets the compute limit itself (Jupiter's budget list carries the unit price).
+ */
+function liveInstructions(q: JupiterBuild, units: number, memo: string): Instruction[] {
+  const toIx = (i: JupiterBuild["swapInstruction"]): Instruction => {
+    const data = fromBase64(i.data);
+    if (!data) throw new Error("Bad instruction data");
+    return { programId: i.programId, accounts: i.accounts, data };
+  };
+  const budget = q.computeBudgetInstructions
+    .map(toIx)
+    // Drop any limit Jupiter set (instruction 2); Sabi's comes first.
+    .filter((i) => i.data[0] !== 2);
+  return [
+    computeUnitLimitInstruction(units),
+    ...budget,
+    ...q.setupInstructions.map(toIx),
+    toIx(q.swapInstruction),
+    memoInstruction(memo),
+    ...(q.cleanupInstruction ? [toIx(q.cleanupInstruction)] : []),
+    ...q.otherInstructions.map(toIx),
+  ];
+}
+
+/** A simulation that failed for lack of SOL or of the token. */
+function lacksFunds(err: unknown, logs: string[]): boolean {
+  const e = JSON.stringify(err);
+  return (
+    /InsufficientFunds|AccountNotFound/i.test(e) ||
+    logs.some((l) => /insufficient (funds|lamports)/i.test(l))
+  );
+}
+
+function builtResult(
+  payload: SwapPayload,
+  message: Uint8Array,
+  outRaw: string,
+  nonce: string,
+  priceCheck: string,
+): BuildResult {
+  const transaction = serializeTransaction([new Uint8Array(64)], message);
   return {
     ok: true,
     payload: {
       ...payload,
-      built: {
-        message: toBase64(message),
-        transaction: toBase64(transaction),
-        outRaw: order.outAmount,
-        ...(deps.mode === "live" ? { requestId: order.requestId } : {}),
-        ...(nonce ? { nonce } : {}),
-      },
+      built: { message: toBase64(message), transaction: toBase64(transaction), outRaw, nonce },
     },
     message: base58Encode(message),
-    priceCheck: guardText(guard),
-    getAbout,
+    priceCheck,
+    getAbout: formatTokenAmount(fromRawAmount(outRaw, payload.to.decimals), payload.to.symbol),
   };
 }
 
@@ -185,12 +303,17 @@ export function readSentSignature(body: { sentSignature?: unknown }): string | n
 }
 
 export type LandedCheck =
-  { ok: true } | { ok: false; reason: "tx_failed" | "wrong_payer" | "not_this_swap" | "not_found" };
+  | { ok: true; outRaw: string | null }
+  | {
+      ok: false;
+      reason: "tx_failed" | "wrong_payer" | "not_this_swap" | "not_found" | "nothing_received";
+    };
 
 /**
- * Is this landed transaction the practice swap Sabi built? The wallet pays the fee (account 0), it
- * succeeded, and the memo carries this build's one-time code. Phantom may add instructions or a
- * new blockhash, so the exact bytes are not compared.
+ * Is this landed transaction the swap Sabi built? The wallet pays the fee (account 0), it
+ * succeeded, and the memo carries this build's one-time code. Live, Jupiter's program ran and the
+ * wallet received the token: that amount is what "Done ✅" reports. Phantom may add instructions or
+ * a new blockhash, so the exact bytes are not compared.
  */
 export function checkLanded(payload: SwapPayload, tx: LandedTransaction | null): LandedCheck {
   if (!tx) return { ok: false, reason: "not_found" };
@@ -200,12 +323,34 @@ export function checkLanded(payload: SwapPayload, tx: LandedTransaction | null):
   if (!nonce || !tx.logMessages.some((l) => l.includes(`#${nonce}`))) {
     return { ok: false, reason: "not_this_swap" };
   }
-  return { ok: true };
+  if (payload.mode === "practice") return { ok: true, outRaw: null };
+  if (!tx.logMessages.some((l) => l.startsWith(`Program ${JUPITER_PROGRAM_ID} invoke`))) {
+    return { ok: false, reason: "not_this_swap" };
+  }
+  const got = receivedRaw(payload, tx);
+  if (got <= 0n) return { ok: false, reason: "nothing_received" };
+  return { ok: true, outRaw: got.toString() };
+}
+
+/** How much of the `to` token the wallet gained (SOL: lamports, adding back the fee it paid). */
+export function receivedRaw(payload: SwapPayload, tx: LandedTransaction): bigint {
+  const sum = (list: LandedTransaction["preTokenBalances"]) =>
+    list
+      .filter((b) => b.mint === payload.to.mint && b.owner === payload.wallet)
+      .reduce((n, b) => n + BigInt(b.amount), 0n);
+  let got = sum(tx.postTokenBalances) - sum(tx.preTokenBalances);
+  if (payload.to.mint === SOL_MINT) {
+    const pre = tx.preBalances[0];
+    const post = tx.postBalances[0];
+    if (pre !== undefined && post !== undefined) got += BigInt(post - pre + tx.fee);
+  }
+  return got;
 }
 
 /**
- * Practice: Phantom signed and sent the transaction itself. Waits for it on devnet, then checks it
- * is this swap. A transaction that isn't ours counts as failed.
+ * Phantom signed and sent the transaction itself (or Sabi sent the signed one). Waits for it
+ * (devnet in practice, mainnet live), then checks it is this swap. A transaction that isn't ours
+ * counts as failed.
  */
 export async function confirmSentSwap(
   deps: ExecDeps,
@@ -213,7 +358,7 @@ export async function confirmSentSwap(
   signature: string,
   opts: { timeoutMs?: number; sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<SendResult> {
-  const rpc = deps.practiceRpc;
+  const rpc = payload.mode === "live" ? deps.liveRpc : deps.practiceRpc;
   const c = await rpc.confirmSignature(signature, { timeoutMs: opts.timeoutMs ?? 30_000 });
   if (c.status === "timeout") return { status: "timeout", signature, outRaw: null };
   // Read it even when it failed: a failed transaction from another wallet isn't this swap.
@@ -236,7 +381,7 @@ export async function confirmSentSwap(
       outRaw: null,
     };
   }
-  return { status: "confirmed", signature, outRaw: null };
+  return { status: "confirmed", signature, outRaw: check.outRaw };
 }
 
 /** Checks the signature against the stored message and the linked wallet; returns the signed tx. */
@@ -279,7 +424,11 @@ export async function sendSwap(
     };
   }
   const requestId = payload.built?.requestId;
-  if (!requestId) throw new Error("No Jupiter request id");
+  if (!requestId) {
+    // Built from /build (a wallet that could only sign): Sabi sends it, then checks what landed.
+    const signature = await deps.liveRpc.sendRawTransaction(signedTxBase64);
+    return confirmSentSwap(deps, payload, signature);
+  }
   const r = await deps.jupiter.execute(signedTxBase64, requestId);
   return {
     status: r.status === "Success" ? "confirmed" : "failed",

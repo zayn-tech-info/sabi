@@ -792,7 +792,8 @@
               var code = built.data.error;
               if (ERRORS[code]) return fail(code);
               notice(
-                SWAP_NOTICES[code] || "Something went wrong. Please try again.",
+                SWAP_NOTICES[code] ||
+                  "Something went wrong. Please try again. (code: " + String(code) + ")",
                 "swap-notice",
               );
               if (code === "price_blocked" || code === "mode_changed") {
@@ -806,16 +807,16 @@
               stage = "sign";
               var body;
               var stdSend = std && std.features["solana:signAndSendTransaction"];
-              if (mode === "practice" && (stdSend || !std)) {
-                // Practice: Phantom signs and sends the devnet transaction itself (it may add a
-                // fee or safety step). Sabi then checks what landed on devnet.
+              if (stdSend || !std) {
+                // Phantom signs and sends the transaction itself (it adds its own safety steps,
+                // so Sabi can't send Phantom's signed copy). Sabi then checks what landed.
                 var sentSig = null;
                 var sentRaw;
                 if (stdSend && account && built.data.transaction) {
                   sentRaw = await stdSend.signAndSendTransaction({
                     account: account,
                     transaction: fromBase64(built.data.transaction),
-                    chain: "solana:devnet",
+                    chain: mode === "live" ? "solana:mainnet" : "solana:devnet",
                   });
                   var firstSent = Array.isArray(sentRaw) ? sentRaw[0] : sentRaw;
                   sentSig = signatureText(firstSent && firstSent.signature);

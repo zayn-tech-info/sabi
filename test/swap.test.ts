@@ -8,9 +8,11 @@ import { JupiterClient, JupiterError } from "../src/clients/jupiter";
 import { app } from "../src/index";
 import { base58Decode, base58Encode, verifyEd25519 } from "../src/lib/solana";
 import {
+  COMPUTE_BUDGET_PROGRAM_ID,
   MEMO_PROGRAM_ID,
   SYSTEM_PROGRAM_ID,
   buildPracticeMessage,
+  decompileV0Message,
   describeMessage,
   encodeLength,
   parseTransaction,
@@ -21,7 +23,7 @@ import {
 } from "../src/lib/solanaTx";
 import { USDC_MINT } from "../src/safety/config";
 import { createSwapLink } from "../src/swap/env";
-import { swapResultText } from "../src/swap/execute";
+import { JUPITER_PROGRAM_ID, receivedRaw, swapResultText } from "../src/swap/execute";
 import { guardLimits, swapMode, type SwapDeps, type SwapPayload } from "../src/swap/prepare";
 
 const BASE = "https://sabi.gift-card-balance-checker.workers.dev";
@@ -428,6 +430,46 @@ interface Apis {
   whatsapp: string[];
   executed: { signedTransaction: string; requestId: string }[];
   orders: URLSearchParams[];
+  builds: URLSearchParams[];
+  /** Which RPC (devnet or mainnet) answered which method. */
+  rpc: string[];
+}
+
+// What Jupiter's /build answers: a compute price, the swap (one pool loaded from a lookup table).
+const LOOKUP_TABLE = base58Encode(new Uint8Array(32).fill(9));
+const POOL = base58Encode(new Uint8Array(32).fill(11));
+const ORACLE = base58Encode(new Uint8Array(32).fill(12));
+const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+
+function buildResponse(taker: string, amount: string, outAmount: string) {
+  const ix = (programId: string, accounts: [string, boolean, boolean][], data: number[]) => ({
+    programId,
+    accounts: accounts.map(([pubkey, isSigner, isWritable]) => ({ pubkey, isSigner, isWritable })),
+    data: toBase64(Uint8Array.from(data)),
+  });
+  return {
+    inAmount: amount,
+    outAmount,
+    otherAmountThreshold: String((BigInt(outAmount) * 99n) / 100n),
+    slippageBps: 100,
+    priceImpactPct: "0.0002",
+    computeBudgetInstructions: [ix(COMPUTE_BUDGET_PROGRAM_ID, [], [3, 16, 39, 0, 0, 0, 0, 0, 0])],
+    setupInstructions: [],
+    swapInstruction: ix(
+      JUPITER_PROGRAM_ID,
+      [
+        [taker, true, true],
+        [POOL, false, true],
+        [ORACLE, false, false],
+        [TOKEN_PROGRAM, false, false],
+      ],
+      [1, 2, 3],
+    ),
+    cleanupInstruction: null,
+    otherInstructions: [],
+    addressesByLookupTableAddress: { [LOOKUP_TABLE]: [ORACLE, POOL] },
+    blockhashWithMetadata: { blockhash: Array(32).fill(7), lastValidBlockHeight: 99 },
+  };
 }
 
 /** Jupiter, CoinGecko, Helius devnet and WhatsApp answered by fakes (through the global fetch). */
@@ -436,11 +478,13 @@ function fakeApis(
     outAmount?: string;
     liveTx?: string;
     confirm?: "confirmed" | "failed";
-    /** What devnet's getTransaction answers (a transaction Phantom sent itself). */
+    /** What getTransaction answers (a transaction Phantom sent itself). */
     landed?: () => unknown;
+    /** What mainnet's simulateTransaction answers for a live /build. */
+    simulate?: { err: unknown; unitsConsumed?: number; logs?: string[] };
   } = {},
 ): Apis {
-  const apis: Apis = { sentTx: [], whatsapp: [], executed: [], orders: [] };
+  const apis: Apis = { sentTx: [], whatsapp: [], executed: [], orders: [], builds: [], rpc: [] };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     if (url.host === "api.jup.ag") {
@@ -455,6 +499,16 @@ function fakeApis(
           transaction: taker ? (opts.liveTx ?? "") : null,
           ...(taker && !opts.liveTx ? { errorCode: 1, errorMessage: "Insufficient funds" } : {}),
         });
+      }
+      if (url.pathname.endsWith("/build")) {
+        apis.builds.push(url.searchParams);
+        return Response.json(
+          buildResponse(
+            url.searchParams.get("taker")!,
+            url.searchParams.get("amount")!,
+            opts.outAmount ?? FAIR_OUT,
+          ),
+        );
       }
       const body = JSON.parse(String(init?.body)) as {
         signedTransaction: string;
@@ -481,12 +535,23 @@ function fakeApis(
         },
       });
     }
-    if (url.host === "devnet.helius-rpc.com") {
+    if (url.host === "devnet.helius-rpc.com" || url.host === "mainnet.helius-rpc.com") {
       const rpc = JSON.parse(String(init?.body)) as {
         id: number;
         method: string;
         params: unknown[];
       };
+      apis.rpc.push(`${url.host.split(".")[0]}:${rpc.method}`);
+      if (rpc.method === "simulateTransaction") {
+        return Response.json({
+          jsonrpc: "2.0",
+          id: rpc.id,
+          result: {
+            context: { slot: 1 },
+            value: opts.simulate ?? { err: null, unitsConsumed: 200_000, logs: [] },
+          },
+        });
+      }
       const reply = (result: unknown) => Response.json({ jsonrpc: "2.0", id: rpc.id, result });
       if (rpc.method === "getLatestBlockhash") {
         return reply({
@@ -583,6 +648,36 @@ function landed(payer: string, nonce: string, err: unknown = null) {
       ],
       preBalances: [1_000_000_000, 1, 1],
       postBalances: [999_995_000, 1, 1],
+      preTokenBalances: [],
+      postTokenBalances: [],
+    },
+  };
+}
+
+/** The one-time code /build put in a live link's memo. */
+async function liveNonce(token: string, e: Env): Promise<string | undefined> {
+  const lookup = await getAction(e.DB, token, Date.now());
+  if (!lookup.ok) throw new Error("no action");
+  return (lookup.action.payload as unknown as SwapPayload).built?.nonce;
+}
+
+/** A landed mainnet swap (USDC → SOL): Jupiter ran, the memo, the SOL the wallet gained. */
+function landedLive(payer: string, nonce: string, o: { jupiter?: boolean; gained?: number } = {}) {
+  const fee = 10_000;
+  const pre = 1_000_000_000;
+  return {
+    slot: 7,
+    transaction: { message: { accountKeys: [payer, POOL, JUPITER_PROGRAM_ID, MEMO_PROGRAM_ID] } },
+    meta: {
+      err: null,
+      fee,
+      logMessages: [
+        ...(o.jupiter === false ? [] : [`Program ${JUPITER_PROGRAM_ID} invoke [1]`]),
+        `Program ${MEMO_PROGRAM_ID} invoke [1]`,
+        `Program log: Memo (len 40): "Sabi swap: 3.13 USDC to SOL #${nonce}"`,
+      ],
+      preBalances: [pre, 1, 1, 1],
+      postBalances: [pre + (o.gained ?? 20_790_000) - fee, 1, 1, 1],
       preTokenBalances: [],
       postTokenBalances: [],
     },
@@ -811,7 +906,7 @@ describe("swap approve API (practice on devnet)", () => {
     }
   });
 
-  it("refuses a bad sent signature (the link still works) and self-sent live swaps", async () => {
+  it("refuses a bad sent signature (the link still works) and self-sent /execute links", async () => {
     const w = await makeWallet();
     const { token } = await swapLink(w.address);
     fakeApis();
@@ -824,7 +919,7 @@ describe("swap approve API (practice on devnet)", () => {
     expect(await bad.json()).toEqual({ error: "bad_request" });
     expect((await call(`/api/actions/${token}`)).status).toBe(200);
 
-    // Live swaps always go through Jupiter's /execute.
+    // A link built for Jupiter's /execute (it has a request id) can't be sent by the wallet.
     const built = { message: "AA==", transaction: "AA==", outRaw: "1", requestId: "req" };
     const live = await createSwapLink(
       env,
@@ -859,41 +954,97 @@ describe("swap approve API (practice on devnet)", () => {
 });
 
 describe("swap approve API (live)", () => {
-  it("builds Jupiter's transaction for the wallet and sends it through /execute", async () => {
+  it("builds from Jupiter's /build instructions; Phantom sends; Sabi checks what landed on mainnet", async () => {
     const w = await makeWallet();
     const liveEnv = { ...env, SWAP_MODE: "live" } as unknown as Env;
     const userId = await makeUser("pcm");
     const link = await createSwapLink(liveEnv, userId, payloadFor(w.address, "live"), Date.now());
-    // What Jupiter would build: the wallet signs first (a stand-in message is enough here).
-    const message = buildPracticeMessage({
-      payer: w.address,
-      lamports: 1n,
-      memo: "jupiter swap",
-      recentBlockhash: BLOCKHASH,
-    });
-    const unsigned = serializeTransaction([new Uint8Array(64)], message);
-    const apis = fakeApis({ liveTx: toBase64(unsigned) });
+    let nonce = "";
+    const apis = fakeApis({ landed: () => landedLive(w.address, nonce) });
 
-    const b = (await (
-      await post(`/api/actions/${link.token}/build`, { publicKey: w.address }, liveEnv)
-    ).json()) as { message: string };
-    expect(apis.orders[0]!.get("taker")).toBe(w.address);
-    expect(base58Decode(b.message)).toEqual(message);
-    const signature = await w.sign(message);
-    const res = await post(
+    const res = await post(`/api/actions/${link.token}/build`, { publicKey: w.address }, liveEnv);
+    expect(res.status).toBe(200);
+    const b = (await res.json()) as { message: string; transaction: string };
+    expect(apis.orders).toHaveLength(0); // /order transactions are only for /execute
+    expect(apis.builds[0]!.get("taker")).toBe(w.address);
+    expect(apis.builds[0]!.get("maxAccounts")).toBe("48");
+    expect(apis.rpc).toContain("mainnet:simulateTransaction");
+    nonce = (await liveNonce(link.token, liveEnv))!;
+
+    // One signer (the wallet), the compute limit sized from the simulation (200k × 1.3 + 20k),
+    // Jupiter's instructions, the memo with the one-time code; the pool comes from the table.
+    const msg = decompileV0Message(base58Decode(b.message)!, {
+      [LOOKUP_TABLE]: [ORACLE, POOL],
+    });
+    expect(msg.requiredSignatures).toBe(1);
+    expect(msg.payer).toBe(w.address);
+    const [limit, price, swap, memo] = msg.instructions;
+    expect(limit!.programId).toBe(COMPUTE_BUDGET_PROGRAM_ID);
+    expect(Array.from(limit!.data)).toEqual([2, 0xc0, 0x45, 0x04, 0x00]); // 280,000
+    expect(price!.data[0]).toBe(3);
+    expect(swap!.programId).toBe(JUPITER_PROGRAM_ID);
+    expect(swap!.accounts).toEqual([
+      { pubkey: w.address, isSigner: true, isWritable: true },
+      { pubkey: POOL, isSigner: false, isWritable: true },
+      { pubkey: ORACLE, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM, isSigner: false, isWritable: false },
+    ]);
+    expect(memo!.programId).toBe(MEMO_PROGRAM_ID);
+    expect(new TextDecoder().decode(memo!.data)).toBe(`Sabi swap: 3.13 USDC to SOL #${nonce}`);
+
+    const sig = base58Encode(crypto.getRandomValues(new Uint8Array(64)));
+    const sub = await post(
       `/api/actions/${link.token}/submit`,
-      { publicKey: w.address, signature: base58Encode(signature) },
+      { publicKey: w.address, sentSignature: sig },
       liveEnv,
     );
-    expect(res.status).toBe(200);
-    expect(apis.executed[0]!.requestId).toBe("req-live");
-    expect(apis.sentTx).toHaveLength(0); // Jupiter lands it, not our devnet RPC
+    expect(sub.status).toBe(200);
+    expect(await sub.json()).toMatchObject({
+      ok: true,
+      status: "confirmed",
+      explorerUrl: `https://solscan.io/tx/${sig}`,
+    });
+    expect(apis.rpc).toContain("mainnet:getTransaction");
+    expect(apis.executed).toHaveLength(0);
+    // The amount the wallet really received (lamports gained + the fee it paid).
     expect(apis.whatsapp[0]).toBe(
-      `Done ✅ You don get 0.02079 SOL.\nReceipt: https://solscan.io/tx/${base58Encode(signature)}`,
+      `Done ✅ You don get 0.02079 SOL.\nReceipt: https://solscan.io/tx/${sig}`,
     );
   });
 
-  it("says when the wallet can't pay (Jupiter builds no transaction)", async () => {
+  it("a live transaction without Jupiter, or that paid nothing out, counts as failed", async () => {
+    const w = await makeWallet();
+    const liveEnv = { ...env, SWAP_MODE: "live" } as unknown as Env;
+    const cases = [
+      { name: "no Jupiter", landed: (n: string) => landedLive(w.address, n, { jupiter: false }) },
+      { name: "nothing received", landed: (n: string) => landedLive(w.address, n, { gained: 0 }) },
+    ];
+    for (const c of cases) {
+      vi.restoreAllMocks();
+      const link = await createSwapLink(
+        liveEnv,
+        await makeUser(),
+        payloadFor(w.address, "live"),
+        Date.now(),
+      );
+      let nonce = "";
+      const apis = fakeApis({ landed: () => c.landed(nonce) });
+      await post(`/api/actions/${link.token}/build`, { publicKey: w.address }, liveEnv);
+      nonce = (await liveNonce(link.token, liveEnv))!;
+      const res = await post(
+        `/api/actions/${link.token}/submit`,
+        {
+          publicKey: w.address,
+          sentSignature: base58Encode(crypto.getRandomValues(new Uint8Array(64))),
+        },
+        liveEnv,
+      );
+      expect(res.status, c.name).toBe(502);
+      expect(apis.whatsapp[0], c.name).toContain("didn't go through");
+    }
+  });
+
+  it("a wallet that can only sign: Sabi sends it on mainnet and checks what landed", async () => {
     const w = await makeWallet();
     const liveEnv = { ...env, SWAP_MODE: "live" } as unknown as Env;
     const link = await createSwapLink(
@@ -902,10 +1053,76 @@ describe("swap approve API (live)", () => {
       payloadFor(w.address, "live"),
       Date.now(),
     );
-    fakeApis();
+    let nonce = "";
+    const apis = fakeApis({ landed: () => landedLive(w.address, nonce) });
+    const b = (await (
+      await post(`/api/actions/${link.token}/build`, { publicKey: w.address }, liveEnv)
+    ).json()) as { message: string };
+    nonce = (await liveNonce(link.token, liveEnv))!;
+    const signature = await w.sign(base58Decode(b.message)!);
+    const res = await post(
+      `/api/actions/${link.token}/submit`,
+      { publicKey: w.address, signature: base58Encode(signature) },
+      liveEnv,
+    );
+    expect(res.status).toBe(200);
+    expect(apis.rpc).toContain("mainnet:sendTransaction");
+    expect(apis.executed).toHaveLength(0);
+    expect(apis.whatsapp[0]).toContain("0.02079 SOL");
+  });
+
+  it("says when the wallet can't pay (the simulation runs out of funds)", async () => {
+    const w = await makeWallet();
+    const liveEnv = { ...env, SWAP_MODE: "live" } as unknown as Env;
+    const link = await createSwapLink(
+      liveEnv,
+      await makeUser(),
+      payloadFor(w.address, "live"),
+      Date.now(),
+    );
+    fakeApis({
+      simulate: {
+        err: { InstructionError: [3, { Custom: 1 }] },
+        logs: ["Program log: Error: insufficient funds"],
+      },
+    });
     const res = await post(`/api/actions/${link.token}/build`, { publicKey: w.address }, liveEnv);
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "not_enough" });
+  });
+});
+
+describe("what a live swap paid out", () => {
+  it("counts the wallet's own token accounts, and SOL with the fee added back", () => {
+    const toUsdc: SwapPayload = {
+      ...payloadFor("W", "live"),
+      to: { mint: USDC_MINT, symbol: "USDC", decimals: 6, priceUsd: 1 },
+    };
+    const tx = {
+      signature: "S",
+      slot: 1,
+      accountKeys: ["W"],
+      err: null,
+      fee: 5000,
+      logMessages: [],
+      preBalances: [100],
+      postBalances: [50],
+      preTokenBalances: [
+        { accountIndex: 1, mint: USDC_MINT, owner: "W", amount: "1000", decimals: 6 },
+        { accountIndex: 2, mint: USDC_MINT, owner: "POOL", amount: "9000000", decimals: 6 },
+      ],
+      postTokenBalances: [
+        { accountIndex: 1, mint: USDC_MINT, owner: "W", amount: "3201000", decimals: 6 },
+        { accountIndex: 2, mint: USDC_MINT, owner: "POOL", amount: "5800000", decimals: 6 },
+      ],
+    };
+    expect(receivedRaw(toUsdc, tx)).toBe(3_200_000n);
+    // A new token account (no balance before) counts from zero.
+    expect(receivedRaw(toUsdc, { ...tx, preTokenBalances: [] })).toBe(3_201_000n);
+    // SOL out: lamports gained plus the fee the wallet paid.
+    expect(receivedRaw(payloadFor("W", "live"), { ...tx, postBalances: [1_999_995_100] })).toBe(
+      2_000_000_000n,
+    );
   });
 });
 

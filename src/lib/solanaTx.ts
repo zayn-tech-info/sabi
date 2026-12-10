@@ -7,6 +7,14 @@ import { base58Decode, base58Encode } from "./solana";
 
 export const SYSTEM_PROGRAM_ID = "11111111111111111111111111111111";
 export const MEMO_PROGRAM_ID = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+export const COMPUTE_BUDGET_PROGRAM_ID = "ComputeBudget111111111111111111111111111111";
+
+/** An instruction before it is put in a message: program, accounts and raw data. */
+export interface Instruction {
+  programId: string;
+  accounts: { pubkey: string; isSigner: boolean; isWritable: boolean }[];
+  data: Uint8Array;
+}
 
 export interface ParsedTransaction {
   signatures: Uint8Array[];
@@ -188,6 +196,184 @@ export function buildPracticeMessage(opts: {
     ...memo,
   ];
   return new Uint8Array(bytes);
+}
+
+/** ComputeBudget "SetComputeUnitLimit" (instruction 2, then u32 units). */
+export function computeUnitLimitInstruction(units: number): Instruction {
+  if (!Number.isInteger(units) || units < 1 || units > 1_400_000) throw new Error("Bad unit limit");
+  const data = new Uint8Array(5);
+  data[0] = 2;
+  new DataView(data.buffer).setUint32(1, units, true);
+  return { programId: COMPUTE_BUDGET_PROGRAM_ID, accounts: [], data };
+}
+
+/** A memo with no signers (it only writes the text to the logs). */
+export function memoInstruction(text: string): Instruction {
+  const data = new TextEncoder().encode(text);
+  if (data.length === 0 || data.length > 200) throw new Error("Memo must be 1-200 bytes");
+  return { programId: MEMO_PROGRAM_ID, accounts: [], data };
+}
+
+interface KeyMeta {
+  signer: boolean;
+  writable: boolean;
+  /** Called as a program: must stay in the static keys. */
+  program: boolean;
+}
+
+/**
+ * A version-0 message for these instructions, paid by `payer`. Accounts that are in one of the
+ * lookup tables (and aren't signers or programs) are loaded from the table instead of being
+ * written out, which is what lets a Jupiter swap fit in one transaction.
+ */
+export function compileV0Message(opts: {
+  payer: string;
+  instructions: Instruction[];
+  lookupTables?: Record<string, string[]>;
+  recentBlockhash: string;
+}): Uint8Array {
+  const metas = new Map<string, KeyMeta>();
+  const note = (k: string, m: Partial<KeyMeta>) => {
+    const was = metas.get(k) ?? { signer: false, writable: false, program: false };
+    metas.set(k, {
+      signer: was.signer || !!m.signer,
+      writable: was.writable || !!m.writable,
+      program: was.program || !!m.program,
+    });
+  };
+  note(opts.payer, { signer: true, writable: true });
+  for (const ix of opts.instructions) {
+    note(ix.programId, { program: true });
+    for (const a of ix.accounts) note(a.pubkey, { signer: a.isSigner, writable: a.isWritable });
+  }
+
+  // Lookups: per table, the accounts it can load (writable ones and read-only ones).
+  const tables: { address: string; writable: number[]; readonly: number[] }[] = [];
+  const loaded = new Set<string>();
+  for (const [address, entries] of Object.entries(opts.lookupTables ?? {})) {
+    const t = { address, writable: [] as number[], readonly: [] as number[] };
+    entries.forEach((k, i) => {
+      const m = metas.get(k);
+      if (!m || m.signer || m.program || loaded.has(k) || k === opts.payer || i > 255) return;
+      loaded.add(k);
+      (m.writable ? t.writable : t.readonly).push(i);
+    });
+    if (t.writable.length || t.readonly.length) tables.push(t);
+  }
+  // Looked-up keys are numbered after the static ones: every table's writable keys first, then
+  // every table's read-only keys (that's how the runtime resolves them).
+  const orderedWritable = tables.flatMap((t) =>
+    t.writable.map((i) => opts.lookupTables![t.address]![i]!),
+  );
+  const orderedReadonly = tables.flatMap((t) =>
+    t.readonly.map((i) => opts.lookupTables![t.address]![i]!),
+  );
+
+  const statics = [...metas.entries()].filter(([k]) => !loaded.has(k));
+  const group = (signer: boolean, writable: boolean) =>
+    statics
+      .filter(([k, m]) => k !== opts.payer && m.signer === signer && m.writable === writable)
+      .map(([k]) => k);
+  const signedWritable = [opts.payer, ...group(true, true)];
+  const signedReadonly = group(true, false);
+  const unsignedWritable = group(false, true);
+  const unsignedReadonly = group(false, false);
+  const staticKeys = [
+    ...signedWritable,
+    ...signedReadonly,
+    ...unsignedWritable,
+    ...unsignedReadonly,
+  ];
+  const allKeys = [...staticKeys, ...orderedWritable, ...orderedReadonly];
+  if (allKeys.length > 256) throw new Error("Too many accounts for one transaction");
+  const indexOf = new Map(allKeys.map((k, i) => [k, i]));
+
+  const bytes: number[] = [
+    0x80, // version 0
+    signedWritable.length + signedReadonly.length,
+    signedReadonly.length,
+    unsignedReadonly.length,
+    ...encodeLength(staticKeys.length),
+    ...staticKeys.flatMap((k) => [...key(k)]),
+    ...key(opts.recentBlockhash),
+    ...encodeLength(opts.instructions.length),
+  ];
+  for (const ix of opts.instructions) {
+    bytes.push(indexOf.get(ix.programId)!);
+    bytes.push(...encodeLength(ix.accounts.length));
+    for (const a of ix.accounts) bytes.push(indexOf.get(a.pubkey)!);
+    bytes.push(...encodeLength(ix.data.length), ...ix.data);
+  }
+  bytes.push(...encodeLength(tables.length));
+  for (const t of tables) {
+    bytes.push(...key(t.address));
+    bytes.push(...encodeLength(t.writable.length), ...t.writable);
+    bytes.push(...encodeLength(t.readonly.length), ...t.readonly);
+  }
+  return new Uint8Array(bytes);
+}
+
+/**
+ * Reads a version-0 message back into instructions, loading looked-up accounts from the given
+ * tables. Used to check what /build will ask the wallet to sign.
+ */
+export function decompileV0Message(
+  message: Uint8Array,
+  lookupTables: Record<string, string[]> = {},
+): {
+  payer: string;
+  recentBlockhash: string;
+  requiredSignatures: number;
+  instructions: Instruction[];
+} {
+  const { version, requiredSignatures, accountKeys } = readMessage(message);
+  if (version !== 0) throw new Error("Not a version 0 message");
+  const readonlySigned = message[2]!;
+  const readonlyUnsigned = message[3]!;
+  const [, keysStart] = decodeLength(message, 4);
+  let at = keysStart + accountKeys.length * 32;
+  const recentBlockhash = base58Encode(message.slice(at, at + 32));
+  at += 32;
+  const [count, first] = decodeLength(message, at);
+  at = first;
+  const raw: { program: number; accounts: number[]; data: Uint8Array }[] = [];
+  for (let i = 0; i < count; i++) {
+    const program = message[at]!;
+    const [n, afterLen] = decodeLength(message, at + 1);
+    const accounts = Array.from(message.slice(afterLen, afterLen + n));
+    const [dataLen, afterData] = decodeLength(message, afterLen + n);
+    raw.push({ program, accounts, data: message.slice(afterData, afterData + dataLen) });
+    at = afterData + dataLen;
+  }
+  const [tableCount, tablesStart] = decodeLength(message, at);
+  at = tablesStart;
+  const writableLoaded: string[] = [];
+  const readonlyLoaded: string[] = [];
+  for (let t = 0; t < tableCount; t++) {
+    const address = base58Encode(message.slice(at, at + 32));
+    const entries = lookupTables[address];
+    if (!entries) throw new Error("Unknown lookup table");
+    const [w, afterW] = decodeLength(message, at + 32);
+    for (const i of message.slice(afterW, afterW + w)) writableLoaded.push(entries[i]!);
+    const [r, afterR] = decodeLength(message, afterW + w);
+    for (const i of message.slice(afterR, afterR + r)) readonlyLoaded.push(entries[i]!);
+    at = afterR + r;
+  }
+  const keys = [...accountKeys, ...writableLoaded, ...readonlyLoaded];
+  const n = accountKeys.length;
+  const meta = (i: number) => {
+    if (i >= n) return { isSigner: false, isWritable: i < n + writableLoaded.length };
+    if (i < requiredSignatures) {
+      return { isSigner: true, isWritable: i < requiredSignatures - readonlySigned };
+    }
+    return { isSigner: false, isWritable: i < n - readonlyUnsigned };
+  };
+  const instructions = raw.map((r) => ({
+    programId: keys[r.program]!,
+    accounts: r.accounts.map((i) => ({ pubkey: keys[i]!, ...meta(i) })),
+    data: r.data,
+  }));
+  return { payer: accountKeys[0]!, recentBlockhash, requiredSignatures, instructions };
 }
 
 function key(address: string): Uint8Array {

@@ -311,6 +311,35 @@ export class HeliusClient {
     ]);
   }
 
+  /**
+   * Runs a transaction without sending it (no signature needed, latest blockhash swapped in).
+   * Tells how much compute it uses and whether it would fail, e.g. for lack of funds.
+   */
+  async simulateTransaction(
+    txBase64: string,
+  ): Promise<{ err: unknown; unitsConsumed: number | null; logs: string[] }> {
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(txBase64)) {
+      throw new HeliusError("Transaction must be base64", 400);
+    }
+    const res = await this.rpc<{
+      value?: { err?: unknown; unitsConsumed?: number; logs?: unknown[] | null };
+    }>("simulateTransaction", [
+      txBase64,
+      {
+        encoding: "base64",
+        sigVerify: false,
+        replaceRecentBlockhash: true,
+        commitment: "confirmed",
+      },
+    ]);
+    const v = res.value ?? {};
+    return {
+      err: v.err ?? null,
+      unitsConsumed: typeof v.unitsConsumed === "number" ? v.unitsConsumed : null,
+      logs: Array.isArray(v.logs) ? v.logs.map(String) : [],
+    };
+  }
+
   /** Waits until a transaction is confirmed, fails, or the time runs out. */
   async confirmSignature(
     signature: string,

@@ -24,6 +24,7 @@ export function execDepsFromEnv(env: Env): ExecDeps {
     cg: coinGeckoFromEnv(env),
     jupiter: jupiterFromEnv(env),
     practiceRpc: heliusFromEnv(env, "devnet"),
+    liveRpc: heliusFromEnv(env, "mainnet-beta"),
     limits: guardLimits(env),
   };
 }

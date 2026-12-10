@@ -235,7 +235,7 @@ actionsApi.post("/:token/build", async (c) => {
 
 /**
  * POST /api/actions/:token/submit — from the approve page, one of:
- *   { publicKey, sentSignature }  practice: Phantom signed and sent it; Sabi checks what landed.
+ *   { publicKey, sentSignature }  Phantom signed and sent it; Sabi checks what landed.
  *   { publicKey, signature | signedTransaction }  Phantom only signed; Sabi checks the signature
  *     over the exact message it built, then sends it.
  * Either way the link is used up first, so one link can never move coins twice.
@@ -250,9 +250,8 @@ actionsApi.post("/:token/submit", async (c) => {
   if (payload.mode !== deps.mode) return c.json({ error: "mode_changed" }, 409);
 
   if (body.sentSignature !== undefined) {
-    // Live swaps go through Jupiter's /execute (its transactions are built for that), so only
-    // the practice transaction may be sent by the wallet itself.
-    if (payload.mode !== "practice") return c.json({ error: "unsupported" }, 400);
+    // Links built for Jupiter's /execute (an /order transaction) can't be sent by the wallet.
+    if (payload.built.requestId) return c.json({ error: "unsupported" }, 400);
     const sent = readSentSignature(body);
     if (!sent) return c.json({ error: "bad_request" }, 400);
     if (!(await consumeAction(c.env.DB, action.id, "signed", now))) {
