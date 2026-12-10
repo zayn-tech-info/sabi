@@ -10,7 +10,7 @@ import { app } from "../src/index";
 import { SECRET_WARNING } from "../src/queue/consumer";
 import { BUSY_REPLY, WEB_CHAT, chatApi } from "../src/routes/chat";
 
-const BASE = "https://sabi.gift-card-balance-checker.workers.dev";
+const BASE = "https://sabi.zayn.codes";
 const ORIGIN = new URL(BASE).origin;
 // A made-up 12-word phrase from the BIP-39 list (the seed-phrase check must catch it).
 const SEED = "abandon ability able about above absent absorb abstract absurd abuse access accident";

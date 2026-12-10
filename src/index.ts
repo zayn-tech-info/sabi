@@ -14,6 +14,31 @@ import { telegram } from "./routes/telegram";
 // The Sabi Worker: web pages, API routes, the WhatsApp webhook and the queue consumer.
 export const app = new Hono<{ Bindings: Env }>();
 
+// Sabi's address is PUBLIC_BASE_URL (sabi.zayn.codes). The old *.workers.dev address still works,
+// but people who open a page there are sent to the same page on the new address. Webhooks (Meta
+// may still call the old URL), admin checks, the APIs and /health answer on both.
+const KEEP_ON_OLD_HOST = ["/webhooks/", "/admin/", "/api/", "/health"];
+app.use("*", async (c, next) => {
+  const url = new URL(c.req.url);
+  const method = c.req.method;
+  if (!url.hostname.endsWith(".workers.dev") || (method !== "GET" && method !== "HEAD"))
+    return next();
+  if (
+    KEEP_ON_OLD_HOST.some(
+      (p) => url.pathname === p.replace(/\/$/, "") || url.pathname.startsWith(p),
+    )
+  )
+    return next();
+  let target: URL;
+  try {
+    target = new URL(url.pathname + url.search, c.env.PUBLIC_BASE_URL);
+  } catch {
+    return next();
+  }
+  if (target.host === url.host) return next();
+  return c.redirect(target.toString(), 301);
+});
+
 // Landing page and privacy note.
 app.get("/", serveLanding);
 app.get("/privacy", servePrivacy);

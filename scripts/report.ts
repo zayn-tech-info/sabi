@@ -21,7 +21,7 @@ if (!since || !/^\d{4}-\d{2}-\d{2}$/.test(since)) {
   console.error("Usage: npm run report -- --since YYYY-MM-DD [--out report.md]");
   process.exit(1);
 }
-const base = process.env.SABI_URL ?? "https://sabi.gift-card-balance-checker.workers.dev";
+const base = process.env.SABI_URL ?? "https://sabi.zayn.codes";
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(new URL(path, base), { headers: { "x-sabi-admin-token": token! } });

@@ -8,6 +8,9 @@
   "account_id": "48819b76dccc8974743e678542c39c72",
   "compatibility_date": "2026-11-25",
   "workers_dev": true,
+  // Sabi's public address. The deploy creates its DNS record and certificate. The old
+  // sabi.gift-card-balance-checker.workers.dev address stays on (webhooks) and redirects pages here.
+  "routes": [{ "pattern": "sabi.zayn.codes", "custom_domain": true }],
   "observability": { "enabled": true },
 
   // Pages in web/ (landing page, later the approve page and web chat) are bundled into the Worker as text
@@ -51,7 +54,7 @@
 
   // Non-secret settings (see SABI_PLAN.md Section 6).
   "vars": {
-    "PUBLIC_BASE_URL": "https://sabi.gift-card-balance-checker.workers.dev",
+    "PUBLIC_BASE_URL": "https://sabi.zayn.codes",
     "SOLANA_CLUSTER": "mainnet-beta",
     "DEFAULT_LANGUAGE": "pcm",
     "VOICE_REPLIES": "true",

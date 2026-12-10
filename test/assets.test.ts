@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { app } from "../src/index";
 import { ASSETS } from "../src/routes/assets";
 
-const BASE = "https://sabi.gift-card-balance-checker.workers.dev";
+const BASE = "https://sabi.zayn.codes";
 
 describe("assets", () => {
   it("serves every image and font with its type and a long cache", async () => {

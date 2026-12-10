@@ -26,7 +26,7 @@ import { createSwapLink } from "../src/swap/env";
 import { JUPITER_PROGRAM_ID, receivedRaw, swapResultText } from "../src/swap/execute";
 import { guardLimits, swapMode, type SwapDeps, type SwapPayload } from "../src/swap/prepare";
 
-const BASE = "https://sabi.gift-card-balance-checker.workers.dev";
+const BASE = "https://sabi.zayn.codes";
 const ORIGIN = new URL(BASE).origin;
 const RISKY = "9D45aLoVt6eVoRq7119kKp28Msg7AQh8E7T7VRZJpump";
 const BLOCKHASH = base58Encode(new Uint8Array(32).fill(7));

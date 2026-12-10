@@ -17,7 +17,7 @@ import type { InboundJob } from "../src/queue/types";
 import { chatApi } from "../src/routes/chat";
 import { whatsappLink } from "../src/routes/pages";
 
-const BASE = "https://sabi.gift-card-balance-checker.workers.dev";
+const BASE = "https://sabi.zayn.codes";
 const SEED = "abandon ability able about above absent absorb abstract absurd abuse access accident";
 const client = new WhatsAppClient({
   token: "test-token",

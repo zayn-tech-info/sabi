@@ -4,8 +4,8 @@ Everything needed to finish the CoinGecko × Superteam **Long Tail** hackathon e
 track). Deadline: **15 Dec 2026, 23:59 UTC**. Target: submit on **14 Dec**.
 
 - Listing: https://superteam.fun/earn/listing/long-tail-consumer-apps-with-coingecko-data
-- Live app: https://sabi.gift-card-balance-checker.workers.dev
-- Web chat (no WhatsApp needed): https://sabi.gift-card-balance-checker.workers.dev/try
+- Live app: https://sabi.zayn.codes
+- Web chat (no WhatsApp needed): https://sabi.zayn.codes/try
 - WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
 - Telegram: https://t.me/sabitgai_bot?start=hi
 - Add Sabi to a Telegram group: https://t.me/sabitgai_bot?startgroup=true
@@ -156,8 +156,8 @@ ends with "Data by CoinGecko".
 
 ### Links
 
-- Live app: https://sabi.gift-card-balance-checker.workers.dev
-- Try in browser: https://sabi.gift-card-balance-checker.workers.dev/try
+- Live app: https://sabi.zayn.codes
+- Try in browser: https://sabi.zayn.codes/try
 - WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
 - Telegram: https://t.me/sabitgai_bot?start=hi
 - Repo: https://github.com/zayn-tech-info/sabi
@@ -177,6 +177,6 @@ So I built Sabi 🇳🇬: a WhatsApp & Telegram friend that speaks Pidgin, Engli
 
 Data by @coingecko_api, built on Solana for @superteam's Long Tail hackathon.
 
-Try it: https://sabi.gift-card-balance-checker.workers.dev
+Try it: https://sabi.zayn.codes
 Demo: <video link>
 ```

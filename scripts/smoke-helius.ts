@@ -13,7 +13,7 @@ if (!token) {
   console.error("Set ADMIN_TOKEN (the same value as the Worker's ADMIN_TOKEN secret).");
   process.exit(1);
 }
-const base = process.env.SABI_URL ?? "https://sabi.gift-card-balance-checker.workers.dev";
+const base = process.env.SABI_URL ?? "https://sabi.zayn.codes";
 const args = process.argv.slice(2);
 let wallet: string | undefined;
 if (args.includes("--wallet")) {

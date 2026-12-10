@@ -13,7 +13,7 @@ import { CoinGeckoClient } from "../src/clients/coingecko";
 import { app } from "../src/index";
 import { base58Decode, base58Encode, verifyEd25519 } from "../src/lib/solana";
 
-const BASE = "https://sabi.gift-card-balance-checker.workers.dev";
+const BASE = "https://sabi.zayn.codes";
 const ORIGIN = new URL(BASE).origin;
 
 // ---------- Helpers ----------
@@ -171,7 +171,7 @@ describe("connect wallet", () => {
     expect(body.kind).toBe("connect");
     expect(body.message).toContain(`…${u.waId.slice(-4)}`);
     expect(body.message).toContain("does not move any money");
-    expect(body.message).toContain("Site: sabi.gift-card-balance-checker.workers.dev");
+    expect(body.message).toContain("Site: sabi.zayn.codes");
     expect(body.message).not.toContain(u.waId);
   });
 

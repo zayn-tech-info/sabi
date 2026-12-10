@@ -4,7 +4,7 @@ import { app } from "../src/index";
 import { collectPeriod, parseSince } from "../src/lib/stats";
 import { parseFeedback } from "../src/routes/feedback";
 
-const BASE = "https://sabi.gift-card-balance-checker.workers.dev";
+const BASE = "https://sabi.zayn.codes";
 const TOKEN = "test-admin-token-for-unit-tests-only";
 const SEED = "abandon ability able about above absent absorb abstract absurd abuse access accident";
 

@@ -21,7 +21,10 @@
   `api.cloudflare.com`, so run wrangler as `CLOUDFLARE_API_TOKEN=proxy-injected npx wrangler ...`.
   Don't use Workers static `assets`: their upload uses its own key that the proxy overwrites (401).
   Pages in `web/*.html` are imported as text (wrangler `rules`) and served by Hono routes instead.
-- **Live URL:** https://sabi.gift-card-balance-checker.workers.dev (D1 `sabi`, queue `sabi-inbound`).
+- **Live URL:** https://sabi.zayn.codes (Workers custom domain in `wrangler.jsonc` `routes`; D1 `sabi`, queue
+  `sabi-inbound`). The old https://sabi.gift-card-balance-checker.workers.dev still answers: pages there 301
+  to the new address, while `/webhooks/*`, `/admin/*`, `/api/*` and `/health` stay (Meta's WhatsApp callback
+  still uses the old URL; move it in the Meta App Dashboard if ever needed).
   Messages that fail all retries wait in the dead-letter queue `sabi-inbound-dlq` (no consumer yet).
   New DB changes = a new file in `migrations/`, then `wrangler d1 migrations apply sabi --remote`.
 - **Live checks with Worker-only keys** (e.g. Helius, whose key goes in the URL so the proxy can't add

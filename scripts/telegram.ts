@@ -12,7 +12,7 @@ if (!token) {
   console.error("Set ADMIN_TOKEN (the same value as the Worker's ADMIN_TOKEN secret).");
   process.exit(1);
 }
-const base = process.env.SABI_URL ?? "https://sabi.gift-card-balance-checker.workers.dev";
+const base = process.env.SABI_URL ?? "https://sabi.zayn.codes";
 const setup = process.argv.includes("--setup");
 
 const res = await fetch(new URL(setup ? "/admin/telegram/setup" : "/admin/telegram/status", base), {

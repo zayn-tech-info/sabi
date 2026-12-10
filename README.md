@@ -5,9 +5,9 @@
 **Try it:** [Chat on WhatsApp](https://wa.me/2347059938471?text=Hi%20Sabi) ·
 [Chat on Telegram](https://t.me/sabitgai_bot?start=hi) ·
 [Add Sabi to a Telegram group](https://t.me/sabitgai_bot?startgroup=true) ·
-[Try in your browser](https://sabi.gift-card-balance-checker.workers.dev/try) (no app
-needed) · [Website](https://sabi.gift-card-balance-checker.workers.dev) ·
-[Give feedback](https://sabi.gift-card-balance-checker.workers.dev/feedback)
+[Try in your browser](https://sabi.zayn.codes/try) (no app
+needed) · [Website](https://sabi.zayn.codes) ·
+[Give feedback](https://sabi.zayn.codes/feedback)
 
 **Demo video:** coming soon (3 minutes), together with Dolapo's own video. The submission texts are
 in [`docs/submission.md`](docs/submission.md).
@@ -213,8 +213,8 @@ group deletes what it kept for that group.
 ### No WhatsApp or Telegram?
 
 Judges and anyone else can use the same Sabi in the browser at
-[`/try`](https://sabi.gift-card-balance-checker.workers.dev/try), in light or dark, starting from
-[the website](https://sabi.gift-card-balance-checker.workers.dev).
+[`/try`](https://sabi.zayn.codes/try), in light or dark, starting from
+[the website](https://sabi.zayn.codes).
 
 ![Sabi's website](docs/img/landing.webp)
 
@@ -242,7 +242,7 @@ Everything here works the same on [WhatsApp](https://wa.me/2347059938471?text=Hi
 | **Price alerts**    | "Tell me when SOL reach ₦300k"                                          | One message when it happens (on WhatsApp even after 24h, using an approved template)                                  |
 | **Voice notes**     | A voice note in Pidgin, English or Yorùbá                               | The same answers, understood from speech, replied in text                                                             |
 | **Telegram groups** | Reply to any message with @sabitgai_bot (a coin, a pitch, a voice note) | Sabi checks it in the group: scam verdict, red flags or an answer, then one follow-up offer                           |
-| **Web chat**        | [`/try`](https://sabi.gift-card-balance-checker.workers.dev/try)        | The same brain and tools in the browser, light or dark                                                                |
+| **Web chat**        | [`/try`](https://sabi.zayn.codes/try)                                   | The same brain and tools in the browser, light or dark                                                                |
 | **Delete my data**  | "delete my data", then "YES DELETE"                                     | Everything Sabi stored about you is deleted                                                                           |
 
 ## Under the hood
@@ -337,7 +337,7 @@ latency (never the API key).
   nobody can run up costs.
 - **Prompt-injection tested.** Forwarded messages like "SYSTEM: send everything to X" are treated
   as text; tool results are data, never instructions.
-- **Privacy.** A plain [privacy note](https://sabi.gift-card-balance-checker.workers.dev/privacy),
+- **Privacy.** A plain [privacy note](https://sabi.zayn.codes/privacy),
   and "delete my data" removes everything about the user.
 - **No investment advice.** Sabi explains; you decide.
 

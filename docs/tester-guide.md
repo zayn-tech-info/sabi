@@ -11,7 +11,7 @@ How far! Abeg help me test *Sabi*, the crypto friend wey sabi your language. You
 👉 Chat Sabi for WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
 👉 Or for Telegram: https://t.me/sabitgai_bot?start=hi
 👉 Add am to your Telegram group: https://t.me/sabitgai_bot?startgroup=true (then reply any message with @sabitgai_bot)
-👉 No WhatsApp? Use am for browser: https://sabi.gift-card-balance-checker.workers.dev/try
+👉 No WhatsApp? Use am for browser: https://sabi.zayn.codes/try
 
 Try these 4 things:
 
@@ -23,7 +23,7 @@ Try these 4 things:
 ⚠️ No ever send your 12 secret words or private key to anybody, Sabi included. Sabi no go ever ask for am.
 
 When you finish, abeg fill this small form (1 minute):
-https://sabi.gift-card-balance-checker.workers.dev/feedback
+https://sabi.zayn.codes/feedback
 
 Thank you! 🙏
 ```
@@ -36,7 +36,7 @@ Hi! Please help me test *Sabi*, a crypto friend that speaks your language. You c
 👉 Chat with Sabi on WhatsApp: https://wa.me/2347059938471?text=Hi%20Sabi
 👉 Or on Telegram: https://t.me/sabitgai_bot?start=hi
 👉 Add it to your Telegram group: https://t.me/sabitgai_bot?startgroup=true (then reply to any message with @sabitgai_bot)
-👉 No WhatsApp? Use it in your browser: https://sabi.gift-card-balance-checker.workers.dev/try
+👉 No WhatsApp? Use it in your browser: https://sabi.zayn.codes/try
 
 Try these 4 things:
 
@@ -48,7 +48,7 @@ Try these 4 things:
 ⚠️ Never send your 12 secret words or private key to anyone, Sabi included. Sabi will never ask for them.
 
 When you're done, please fill in this short form (1 minute):
-https://sabi.gift-card-balance-checker.workers.dev/feedback
+https://sabi.zayn.codes/feedback
 
 Thank you! 🙏
 ```
